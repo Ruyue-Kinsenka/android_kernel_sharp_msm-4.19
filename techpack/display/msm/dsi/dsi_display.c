@@ -3873,6 +3873,11 @@ static int dsi_display_validate_mode_set(struct dsi_display *display,
 	 * 3. Phy should be disabled.
 	 */
 
+	if (mode && (mode->dsi_mode_flags &
+		     (DSI_MODE_FLAG_SEAMLESS | DSI_MODE_FLAG_DFPS |
+		      DSI_MODE_FLAG_VRR | DSI_MODE_FLAG_DYN_CLK)))
+		return 0;
+
 	display_for_each_ctrl(i, display) {
 		ctrl = &display->ctrl[i];
 		if ((ctrl->power_state > DSI_CTRL_POWER_VREG_ON) ||
@@ -4416,6 +4421,15 @@ static int dsi_display_dfps_update(struct dsi_display *display,
 	DSI_DEBUG("configuring seamless dynamic fps\n\n");
 	SDE_EVT32(SDE_EVTLOG_FUNC_ENTRY);
 
+	if (display->panel->panel_mode == DSI_OP_CMD_MODE) {
+		panel_mode = display->panel->cur_mode;
+		if (panel_mode) {
+			memcpy(panel_mode, dsi_mode, sizeof(*panel_mode));
+			panel_mode->dsi_mode_flags = 0;
+		}
+		goto error;
+	}
+
 	m_ctrl = &display->ctrl[display->clk_master_idx];
 	rc = dsi_ctrl_async_timing_update(m_ctrl->ctrl, timing);
 	if (rc) {
@@ -4685,6 +4699,8 @@ static int dsi_display_set_mode_sub(struct dsi_display *display,
 					display->name, rc);
 			goto error;
 		}
+		if (display->panel->panel_mode == DSI_OP_CMD_MODE)
+			return 0;
 		display_for_each_ctrl(i, display) {
 			ctrl = &display->ctrl[i];
 			rc = dsi_ctrl_update_host_config(ctrl->ctrl,
@@ -6351,8 +6367,8 @@ int dsi_display_get_modes(struct dsi_display *display,
 
 		is_cmd_mode = (display_mode.panel_mode == DSI_OP_CMD_MODE);
 
-		num_dfps_rates = ((!dfps_caps.dfps_support ||
-			is_cmd_mode) ? 1 : dfps_caps.dfps_list_len);
+		num_dfps_rates = (!dfps_caps.dfps_support ?
+			1 : dfps_caps.dfps_list_len);
 
 		/* Calculate dsi frame transfer time */
 		if (is_cmd_mode) {
@@ -6404,7 +6420,7 @@ int dsi_display_get_modes(struct dsi_display *display,
 			memcpy(sub_mode, &display_mode, sizeof(display_mode));
 			array_idx++;
 
-			if (!dfps_caps.dfps_support || is_cmd_mode)
+			if (!dfps_caps.dfps_support)
 				continue;
 
 			curr_refresh_rate = sub_mode->timing.refresh_rate;
@@ -6796,6 +6812,7 @@ int dsi_display_set_mode(struct dsi_display *display,
 			timing.refresh_rate);
 
 	memcpy(display->panel->cur_mode, &adj_mode, sizeof(adj_mode));
+	display->panel->cur_mode->dsi_mode_flags = 0;
 error:
 	mutex_unlock(&display->display_lock);
 	return rc;

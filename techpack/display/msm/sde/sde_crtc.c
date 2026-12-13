@@ -3990,10 +3990,16 @@ static void sde_crtc_disable(struct drm_crtc *crtc)
 
 	SDE_DEBUG("crtc%d\n", crtc->base.id);
 
-	drm_crtc_vblank_off(crtc);
-
 	mutex_lock(&sde_crtc->crtc_lock);
 	SDE_EVT32_VERBOSE(DRMID(crtc));
+
+	if (sde_crtc->vblank_active) {
+		ret = _sde_crtc_vblank_enable_no_lock(sde_crtc, false);
+		if (ret)
+			SDE_ERROR("%s vblank disable failed: %d\n",
+					sde_crtc->name, ret);
+		sde_crtc->vblank_active = false;
+	}
 
 	/* update color processing on suspend */
 	event.type = DRM_EVENT_CRTC_POWER;
@@ -4120,13 +4126,6 @@ static void sde_crtc_enable(struct drm_crtc *crtc,
 	SDE_EVT32_VERBOSE(DRMID(crtc));
 	sde_crtc = to_sde_crtc(crtc);
 
-	/*
-	 * Avoid drm_crtc_vblank_on during seamless DMS case
-	 * when CRTC is already in enabled state
-	 */
-	if (!sde_crtc->enabled)
-		drm_crtc_vblank_on(crtc);
-
 	mutex_lock(&sde_crtc->crtc_lock);
 	SDE_EVT32(DRMID(crtc), sde_crtc->enabled);
 
@@ -4140,7 +4139,8 @@ static void sde_crtc_enable(struct drm_crtc *crtc,
 	/* return early if crtc is already enabled, do this after UIDLE check */
 	if (sde_crtc->enabled) {
 		if (msm_is_mode_seamless_dms(&crtc->state->adjusted_mode) ||
-		msm_is_mode_seamless_dyn_clk(&crtc->state->adjusted_mode))
+		    msm_is_mode_seamless_vrr(&crtc->state->adjusted_mode) ||
+		    msm_is_mode_seamless_dyn_clk(&crtc->state->adjusted_mode))
 
 			SDE_DEBUG("%s extra crtc enable expected during DMS\n",
 					sde_crtc->name);

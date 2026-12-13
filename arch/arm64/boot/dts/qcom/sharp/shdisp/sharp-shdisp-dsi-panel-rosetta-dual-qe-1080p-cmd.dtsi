@@ -22,7 +22,9 @@
 		qcom,dsi-phy-num = <0 1>;
 		qcom,dsi-select-clocks = "mux_byte_clk0", "mux_pixel_clk0";
 		qcom,platform-te-gpio = <&tlmm 10 0>;
-		/* Phase 2A: single 120Hz mode first */
+		qcom,mdss-dsi-pan-enable-dynamic-fps;
+		qcom,mdss-dsi-pan-fps-update = "dfps_immediate_porch_mode_vfp";
+		qcom,dsi-supported-dfps-list = <120 60>;
 		qcom,mdss-dsi-virtual-channel-id = <0>;
 		qcom,mdss-dsi-stream = <0>;
 		qcom,mdss-mdp-transfer-time-us = <7816>;

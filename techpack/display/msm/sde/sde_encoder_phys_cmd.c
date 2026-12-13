@@ -452,6 +452,10 @@ static void sde_encoder_phys_cmd_mode_set(
 	SDE_DEBUG_CMDENC(cmd_enc, "caching mode:\n");
 	drm_mode_debug_printmodeline(adj_mode);
 
+	if (phys_enc->enable_state == SDE_ENC_ENABLED &&
+	    msm_is_mode_seamless_vrr(adj_mode))
+		return;
+
 	instance = phys_enc->split_role == ENC_ROLE_SLAVE ? 1 : 0;
 
 	/* Retrieve previously allocated HW Resources. Shouldn't fail */
@@ -1171,7 +1175,8 @@ static void sde_encoder_phys_cmd_enable(struct sde_encoder_phys *phys_enc)
 	SDE_DEBUG_CMDENC(cmd_enc, "pp %d\n", phys_enc->hw_pp->idx - PINGPONG_0);
 
 	if (phys_enc->enable_state == SDE_ENC_ENABLED) {
-		if (!phys_enc->cont_splash_enabled)
+		if (!phys_enc->cont_splash_enabled &&
+		    !msm_is_mode_seamless_vrr(&phys_enc->cached_mode))
 			SDE_ERROR("already enabled\n");
 		return;
 	}

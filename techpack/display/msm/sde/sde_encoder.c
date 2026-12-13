@@ -4540,7 +4540,8 @@ static int _sde_encoder_wakeup_time(struct drm_encoder *drm_enc,
 	mode = &sde_enc->cur_master->cached_mode;
 	mdp_transfer_time_us = sde_enc->mode_info.mdp_transfer_time_us;
 
-	vtotal = mode->vtotal;
+	vtotal = sde_enc->mode_info.vtotal ?
+		sde_enc->mode_info.vtotal : mode->vtotal;
 	if (!mdp_transfer_time_us) {
 		/* mdp_transfer_time set to 0 for video mode */
 		line_time = (1000000 / sde_enc->mode_info.frame_rate) / vtotal;
