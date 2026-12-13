@@ -3082,6 +3082,37 @@ void sdhci_msm_dump_pwr_ctrl_regs(struct sdhci_host *host)
 			msm_host_offset->CORE_PWRCTL_CTL), irq_flags);
 }
 
+#ifdef CONFIG_ARCH_PUCCI
+static void sdhci_msm_set_enpwr_gpio(struct sdhci_msm_host *msm_host,
+				     bool enable)
+{
+	int rc;
+	int sdpwr_en;
+	struct device_node *np = msm_host->pdev->dev.of_node;
+
+	sdpwr_en = of_get_named_gpio(np, "sdpwr-gpio", 0);
+	if (!gpio_is_valid(sdpwr_en))
+		return;
+
+	if (enable) {
+		if (mmc_gpio_get_cd(msm_host->mmc) == 1) {
+			rc = gpio_request(sdpwr_en, "sdpwr_en_gpio");
+			if (!rc) {
+				gpio_direction_output(sdpwr_en, 1);
+				gpio_free(sdpwr_en);
+			}
+		}
+	} else {
+		rc = gpio_request(sdpwr_en, "sdpwr_en_gpio");
+		if (!rc) {
+			gpio_direction_output(sdpwr_en, 0);
+			gpio_free(sdpwr_en);
+		}
+		msleep(20);
+	}
+}
+#endif
+
 static int sdhci_msm_clear_pwrctl_status(struct sdhci_host *host, u8 value)
 {
 	struct sdhci_pltfm_host *pltfm_host = sdhci_priv(host);
@@ -3202,6 +3233,9 @@ static irqreturn_t sdhci_msm_pwr_irq(int irq, void *data)
 
 	/* Handle BUS ON/OFF*/
 	if (irq_status & CORE_PWRCTL_BUS_ON) {
+#ifdef CONFIG_ARCH_PUCCI
+		sdhci_msm_set_enpwr_gpio(msm_host, true);
+#endif
 		ret = sdhci_msm_setup_vreg(msm_host->pdata, true, false);
 		if (!ret) {
 			ret = sdhci_msm_setup_pins(msm_host->pdata, true);
@@ -3221,6 +3255,10 @@ static irqreturn_t sdhci_msm_pwr_irq(int irq, void *data)
 			ret = sdhci_msm_setup_vreg(msm_host->pdata,
 					false, false);
 		if (!ret) {
+#ifdef CONFIG_ARCH_PUCCI
+			if (msm_host->pltfm_init_done)
+				sdhci_msm_set_enpwr_gpio(msm_host, false);
+#endif
 			ret = sdhci_msm_setup_pins(msm_host->pdata, false);
 			ret |= sdhci_msm_set_vdd_io_vol(msm_host->pdata,
 					VDD_IO_LOW, 0);

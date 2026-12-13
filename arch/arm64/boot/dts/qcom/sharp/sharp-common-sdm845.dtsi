@@ -181,7 +181,9 @@
 #include "fingerprint/sharp-pucchi-fpsensor.dtsi"
 
 &qupv3_se3_i2c {
-	/delete-node/ nq@28;
+	nq@28 {
+		status = "disabled";
+	};
 };
 
 &soc {
@@ -207,4 +209,28 @@
 
 &wil6210 {
 	status = "disabled";
+};
+
+/* Phase 4B: Hall sensor, FeliCa (cxd224x + snfc_en), SD card (sdhc_2) */
+#include "sharp_pinctrl/sharp-pinctrl-hall.dtsi"
+#include "hall/sharp-hall.dtsi"
+#include "sharp_pinctrl/sharp-pinctrl-sdm845-nfc.dtsi"
+#include "nfc/sharp-nfc.dtsi"
+#include "storage/sharp-common-sdm845-sdcc.dtsi"
+
+&qupv3_se3_i2c {
+	status = "ok";
+	cxd224x-i2c@28 {
+		status = "ok";
+		compatible = "cxd224x-i2c";
+		reg = <0x28>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <95 0>;
+		cxd224x,irq_gpio  = <&tlmm 95 0x00>;
+		cxd224x,wake_gpio = <&tlmm 12 0x00>;
+		cxd224x,rst_gpio  = <&pmi8998_gpios 2 0x00>;
+		pinctrl-names = "cxd224x_default_int", "cxd224x_default_wake";
+		pinctrl-0 = <&nfc_nint_active>;
+		pinctrl-1 = <&nfc_pon_active>;
+	};
 };

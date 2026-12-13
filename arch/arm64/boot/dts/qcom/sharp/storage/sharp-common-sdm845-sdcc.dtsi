@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Sharp Pucci / QE72 SD card (sdhc_2): active-high CD + PM8998 GPIO 10 power FET */
+
+&sdhc_2 {
+	vdd-supply = <>;
+	qcom,vdd-voltage-level = <>;
+	qcom,vdd-current-level = <>;
+	cd-gpios = <&tlmm 126 GPIO_ACTIVE_HIGH>;
+	sdpwr-gpio = <&pm8998_gpios 10 0x0>;
+	qcom,clk-rates = <400000 20000000 25000000 48000000 50000000 100000000 201500000>;
+};
