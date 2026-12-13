@@ -502,6 +502,9 @@ static int dsi_panel_ext_clk_init(struct dsi_panel *panel)
 
 	panel->ext_clk = clk;
 	panel->ext_clk_enabled = false;
+	if (clk_set_rate(panel->ext_clk, 19200000))
+		DSI_WARN("[%s] failed to set ext_clk to 19.2MHz (cur=%lu)\n",
+			 panel->name, clk_get_rate(panel->ext_clk));
 	if (utils->read_u32(utils->data, "sharp,ext_clk-post-on-sleep-ms",
 			    &panel->ext_clk_post_on_sleep_ms))
 		panel->ext_clk_post_on_sleep_ms = 1;
@@ -509,8 +512,9 @@ static int dsi_panel_ext_clk_init(struct dsi_panel *panel)
 			    &panel->ext_clk_post_off_sleep_ms))
 		panel->ext_clk_post_off_sleep_ms = 1;
 
-	DSI_INFO("[%s] initialized Sharp ext_clk (on=%ums off=%ums)\n",
-		 panel->name, panel->ext_clk_post_on_sleep_ms,
+	DSI_INFO("[%s] initialized Sharp ext_clk (rate=%luHz on=%ums off=%ums)\n",
+		 panel->name, clk_get_rate(panel->ext_clk),
+		 panel->ext_clk_post_on_sleep_ms,
 		 panel->ext_clk_post_off_sleep_ms);
 	return 0;
 }
@@ -3828,7 +3832,7 @@ void dsi_panel_calc_dsi_transfer_time(struct dsi_host_common_cfg *config,
 		struct dsi_display_mode *mode, u32 frame_threshold_us)
 {
 	u32 frame_time_us,nslices;
-	u64 min_bitclk_hz, total_active_pixels, bits_per_line, pclk_rate_hz,
+	u64 min_bitclk_hz, total_active_pixels, bits_per_line,
 		dsi_transfer_time_us, pixel_clk_khz;
 	struct msm_display_dsc_info *dsc = mode->timing.dsc;
 	struct dsi_mode_info *timing = &mode->timing;
@@ -3916,15 +3920,15 @@ void dsi_panel_calc_dsi_transfer_time(struct dsi_host_common_cfg *config,
 			mode->priv_info->mdp_transfer_time_us;
 	}
 
-	/* Calculate pclk_khz to update modeinfo */
-	pclk_rate_hz =  min_bitclk_hz * frame_time_us;
-	do_div(pclk_rate_hz, timing->dsi_transfer_time_us);
-
-	pixel_clk_khz = pclk_rate_hz * config->num_data_lanes;
-	do_div(pixel_clk_khz, config->bpp);
+	/*
+	 * Sharp CUST_ID_00062: export uncompressed H_TOTAL * V_TOTAL * fps pixel clock
+	 * instead of 3:1 DSC-compressed byte-rate clock so 4.9 SDM libdisplayqos votes
+	 * MDP core_clk >= 300 MHz (completing 1440x2280 scanout within 8.33ms TE).
+	 */
+	pixel_clk_khz = (u64)DSI_H_TOTAL(timing) * DSI_V_TOTAL(timing) *
+			timing->refresh_rate;
+	do_div(pixel_clk_khz, 1000);
 	display_mode->pixel_clk_khz = pixel_clk_khz;
-
-	display_mode->pixel_clk_khz =  display_mode->pixel_clk_khz / 1000;
 }
 
 

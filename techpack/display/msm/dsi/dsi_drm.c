@@ -603,14 +603,23 @@ int dsi_conn_set_info_blob(struct drm_connector *connector,
 				panel->qsync_caps.qsync_min_fps ?
 				"true" : "false");
 		break;
-	case DSI_OP_CMD_MODE:
+	case DSI_OP_CMD_MODE: {
+		u32 xfer_us = mode_info ? mode_info->mdp_transfer_time_us : 0;
+
+		if (!xfer_us && panel->utils.data)
+			panel->utils.read_u32(panel->utils.data,
+				"qcom,mdss-mdp-transfer-time-us", &xfer_us);
+		if (!xfer_us && dsi_display->modes &&
+		    dsi_display->modes[0].priv_info)
+			xfer_us = dsi_display->modes[0].priv_info->mdp_transfer_time_us;
+
 		sde_kms_info_add_keystr(info, "panel mode", "command");
-		sde_kms_info_add_keyint(info, "mdp_transfer_time_us",
-				mode_info->mdp_transfer_time_us);
+		sde_kms_info_add_keyint(info, "mdp_transfer_time_us", xfer_us);
 		sde_kms_info_add_keystr(info, "qsync support",
 				panel->qsync_caps.qsync_min_fps ?
 				"true" : "false");
 		break;
+	}
 	default:
 		DSI_DEBUG("invalid panel type:%d\n", panel->panel_mode);
 		break;

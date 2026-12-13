@@ -35,10 +35,31 @@ struct compat_ion_handle_data {
 	compat_int_t handle;
 };
 
+struct compat_ion_custom_data {
+	compat_uint_t cmd;
+	compat_ulong_t arg;
+};
+
+struct compat_ion_flush_data {
+	compat_int_t handle;
+	compat_int_t fd;
+	compat_uptr_t vaddr;
+	compat_uint_t offset;
+	compat_uint_t length;
+};
+
 #define COMPAT_ION_IOC_ALLOC	_IOWR(ION_IOC_MAGIC, 0, \
 				      struct compat_ion_old_allocation_data)
 #define COMPAT_ION_IOC_FREE	_IOWR(ION_IOC_MAGIC, 1, \
 				      struct compat_ion_handle_data)
+#define COMPAT_ION_IOC_CUSTOM	_IOWR(ION_IOC_MAGIC, 6, \
+				      struct compat_ion_custom_data)
+#define COMPAT_ION_IOC_CLEAN_CACHES _IOWR(ION_IOC_MSM_MAGIC, 0, \
+				      struct compat_ion_flush_data)
+#define COMPAT_ION_IOC_INV_CACHES   _IOWR(ION_IOC_MSM_MAGIC, 1, \
+				      struct compat_ion_flush_data)
+#define COMPAT_ION_IOC_CLEAN_INV_CACHES _IOWR(ION_IOC_MSM_MAGIC, 2, \
+				      struct compat_ion_flush_data)
 
 static int compat_get_ion_allocation_data(
 			struct compat_ion_old_allocation_data __user *data32,
@@ -143,6 +164,57 @@ long compat_ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 
 		return filp->f_op->unlocked_ioctl(filp, ION_IOC_FREE,
 							(unsigned long)data);
+	}
+	case COMPAT_ION_IOC_CUSTOM:
+	{
+		struct compat_ion_custom_data __user *data32 = compat_ptr(arg);
+		struct compat_ion_flush_data __user *f32;
+		struct ion_custom_data __user *data;
+		struct ion_flush_data __user *f64;
+		compat_uint_t ccmd, off, len;
+		compat_ulong_t carg;
+		compat_int_t h, fd;
+		compat_uptr_t vaddr;
+		unsigned int kcmd;
+		int err;
+
+		err = get_user(ccmd, &data32->cmd);
+		err |= get_user(carg, &data32->arg);
+		if (err)
+			return err;
+
+		if (ccmd == COMPAT_ION_IOC_CLEAN_CACHES)
+			kcmd = ION_IOC_CLEAN_CACHES;
+		else if (ccmd == COMPAT_ION_IOC_INV_CACHES)
+			kcmd = ION_IOC_INV_CACHES;
+		else if (ccmd == COMPAT_ION_IOC_CLEAN_INV_CACHES)
+			kcmd = ION_IOC_CLEAN_INV_CACHES;
+		else
+			return -ENOTTY;
+
+		f32 = compat_ptr(carg);
+		data = compat_alloc_user_space(sizeof(*data) + sizeof(*f64));
+		if (!data)
+			return -EFAULT;
+		f64 = (struct ion_flush_data __user *)(data + 1);
+
+		err = get_user(h, &f32->handle);
+		err |= get_user(fd, &f32->fd);
+		err |= get_user(vaddr, &f32->vaddr);
+		err |= get_user(off, &f32->offset);
+		err |= get_user(len, &f32->length);
+		err |= put_user(h, &f64->handle);
+		err |= put_user(fd, &f64->fd);
+		err |= put_user(compat_ptr(vaddr), &f64->vaddr);
+		err |= put_user(off, &f64->offset);
+		err |= put_user(len, &f64->length);
+		err |= put_user(kcmd, &data->cmd);
+		err |= put_user((unsigned long)f64, &data->arg);
+		if (err)
+			return err;
+
+		return filp->f_op->unlocked_ioctl(filp, ION_IOC_CUSTOM,
+						  (unsigned long)data);
 	}
 	case ION_IOC_SHARE:
 	case ION_IOC_MAP:

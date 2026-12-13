@@ -7,6 +7,7 @@
 #include <linux/file.h>
 #include <linux/fs.h>
 #include <linux/uaccess.h>
+#include <linux/dma-buf.h>
 
 #include "ion.h"
 #include "ion_system_secure_heap.h"
@@ -23,6 +24,8 @@ union ion_ioctl_arg {
 	struct ion_fd_data fd;
 	struct ion_old_allocation_data old_allocation;
 	struct ion_handle_data handle;
+	struct ion_custom_data custom;
+	struct ion_flush_data flush;
 #endif
 };
 
@@ -162,6 +165,55 @@ long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	case ION_IOC_IMPORT:
 		data.fd.handle = data.fd.fd;
 		break;
+	case ION_IOC_CUSTOM:
+	{
+		struct ion_flush_data flush;
+		struct dma_buf *dmabuf;
+		int fd;
+
+		switch (data.custom.cmd) {
+		case ION_IOC_CLEAN_CACHES:
+		case ION_IOC_INV_CACHES:
+		case ION_IOC_CLEAN_INV_CACHES:
+			if (copy_from_user(&flush, (void __user *)data.custom.arg,
+					   sizeof(flush)))
+				return -EFAULT;
+			fd = flush.fd > 0 ? flush.fd : flush.handle;
+			dmabuf = dma_buf_get(fd);
+			if (IS_ERR(dmabuf))
+				return PTR_ERR(dmabuf);
+			if (data.custom.cmd == ION_IOC_CLEAN_CACHES)
+				ret = dma_buf_end_cpu_access(dmabuf, DMA_TO_DEVICE);
+			else if (data.custom.cmd == ION_IOC_INV_CACHES)
+				ret = dma_buf_begin_cpu_access(dmabuf, DMA_FROM_DEVICE);
+			else
+				ret = dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
+			dma_buf_put(dmabuf);
+			break;
+		default:
+			return -ENOTTY;
+		}
+		break;
+	}
+	case ION_IOC_CLEAN_CACHES:
+	case ION_IOC_INV_CACHES:
+	case ION_IOC_CLEAN_INV_CACHES:
+	{
+		struct dma_buf *dmabuf;
+		int fd = data.flush.fd > 0 ? data.flush.fd : data.flush.handle;
+
+		dmabuf = dma_buf_get(fd);
+		if (IS_ERR(dmabuf))
+			return PTR_ERR(dmabuf);
+		if (cmd == ION_IOC_CLEAN_CACHES)
+			ret = dma_buf_end_cpu_access(dmabuf, DMA_TO_DEVICE);
+		else if (cmd == ION_IOC_INV_CACHES)
+			ret = dma_buf_begin_cpu_access(dmabuf, DMA_FROM_DEVICE);
+		else
+			ret = dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
+		dma_buf_put(dmabuf);
+		break;
+	}
 #endif
 	default:
 		return -ENOTTY;

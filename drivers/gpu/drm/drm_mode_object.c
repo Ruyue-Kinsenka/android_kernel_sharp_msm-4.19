@@ -476,8 +476,14 @@ retry:
 						       obj_to_connector(obj),
 						       prop_value);
 	} else {
+		bool is_legacy_fence_query =
+			(strcmp(prop->name, "output_fence") == 0 ||
+			 strcmp(prop->name, "RETIRE_FENCE") == 0);
+
+		if (is_legacy_fence_query)
+			state->legacy_cursor_update = true;
 		ret = drm_atomic_set_property(state, obj, prop, prop_value);
-		if (ret)
+		if (ret || is_legacy_fence_query)
 			goto out;
 		ret = drm_atomic_commit(state);
 	}

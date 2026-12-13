@@ -1035,10 +1035,46 @@ static int sde_cp_enable_crtc_blob_property(struct drm_crtc *crtc,
 		return -EINVAL;
 	}
 	if (blob->length != prop_node->prop_blob_sz) {
-		DRM_ERROR("invalid blob len %zd exp %d feature %d\n",
-		    blob->length, prop_node->prop_blob_sz, prop_node->feature);
-		drm_property_blob_put(blob);
-		return -EINVAL;
+		/*
+		 * Compat for 4.9 SDM HAL blobs whose UAPI structs grew trailing
+		 * fields in 4.19: drm_msm_igc_lut (3088 -> 3096) and
+		 * drm_msm_memcol (48 -> 56). Copy valid prefix into a zeroed
+		 * 4.19-sized blob so downstream hw_cfg->len checks succeed.
+		 */
+		size_t copy_len = 0;
+
+		if (prop_node->feature == SDE_CP_CRTC_DSPP_IGC &&
+		    blob->length == ALIGN(offsetof(struct drm_msm_igc_lut, c0_last),
+					  sizeof(__u64))) {
+			copy_len = offsetof(struct drm_msm_igc_lut, c0_last);
+		} else if ((prop_node->feature == SDE_CP_CRTC_DSPP_MEMCOL_SKIN ||
+			    prop_node->feature == SDE_CP_CRTC_DSPP_MEMCOL_SKY ||
+			    prop_node->feature == SDE_CP_CRTC_DSPP_MEMCOL_FOLIAGE ||
+			    prop_node->feature == SDE_CP_CRTC_DSPP_MEMCOL_PROT) &&
+			   blob->length == offsetof(struct drm_msm_memcol, flags)) {
+			copy_len = offsetof(struct drm_msm_memcol, flags);
+		}
+
+		if (copy_len) {
+			struct drm_property_blob *padded;
+
+			padded = drm_property_create_blob(crtc->dev,
+					prop_node->prop_blob_sz, NULL);
+			if (IS_ERR_OR_NULL(padded)) {
+				drm_property_blob_put(blob);
+				return -ENOMEM;
+			}
+			memset(padded->data, 0, prop_node->prop_blob_sz);
+			memcpy(padded->data, blob->data, copy_len);
+			drm_property_blob_put(blob);
+			blob = padded;
+		} else {
+			DRM_ERROR("invalid blob len %zd exp %d feature %d\n",
+			    blob->length, prop_node->prop_blob_sz,
+			    prop_node->feature);
+			drm_property_blob_put(blob);
+			return -EINVAL;
+		}
 	}
 	/* Release refernce to existing payload of the property */
 	if (prop_node->blob_ptr)

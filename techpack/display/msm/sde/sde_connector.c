@@ -1417,10 +1417,12 @@ static int sde_connector_atomic_set_property(struct drm_connector *connector,
 		if (prev_user_fd == -1) {
 			/*
 			 * update the offset to a timeline for
-			 * commit completion
+			 * commit completion (0 for post-commit 4.9 query)
 			 */
 			rc = sde_fence_create(c_conn->retire_fence,
-						&fence_user_fd, 1);
+				&fence_user_fd,
+				(state->state &&
+				 state->state->legacy_cursor_update) ? 0 : 1);
 			if (rc) {
 				SDE_ERROR("fence create failed rc:%d\n", rc);
 				goto end;
