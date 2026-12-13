@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Sharp Pucci / QE72 Audio pinctrl (Lineout speaker amp GPIO 63) */
+
+&tlmm {
+	wcd_lineout_amp_en {
+		wcd_lineout_amp_en_idle: wcd_lineoutamp_en_idle {
+			mux {
+				pins = "gpio63";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio63";
+				drive-strength = <2>;
+				bias-disable;
+				output-low;
+			};
+		};
+		wcd_lineout_amp_en_active: wcd_lineoutamp_en_active {
+			mux {
+				pins = "gpio63";
+				function = "gpio";
+			};
+			config {
+				pins = "gpio63";
+				drive-strength = <2>;
+				bias-disable;
+				output-high;
+			};
+		};
+	};
+};

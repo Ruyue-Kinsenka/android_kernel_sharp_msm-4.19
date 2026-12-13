@@ -175,6 +175,12 @@ struct msm_asoc_mach_data {
 	struct snd_info_entry *codec_root;
 	struct msm_pinctrl_info pinctrl_info;
 	struct snd_soc_component *component;
+#ifdef CONFIG_ARCH_PUCCI
+	int lineout_amp_gpio;
+	struct pinctrl *lineout_amp_pinctrl;
+	struct pinctrl_state *lineout_amp_active;
+	struct pinctrl_state *lineout_amp_sleep;
+#endif
 	bool is_afe_config_done;
 };
 
@@ -3286,6 +3292,38 @@ static int msm_mclk_event(struct snd_soc_dapm_widget *w,
 	return 0;
 }
 
+#ifdef CONFIG_ARCH_PUCCI
+static int msm_lineout_amp_event(struct snd_soc_dapm_widget *w,
+				 struct snd_kcontrol *k, int event)
+{
+	struct snd_soc_component *component =
+			snd_soc_dapm_to_component(w->dapm);
+	struct snd_soc_card *card = component->card;
+	struct msm_asoc_mach_data *pdata = snd_soc_card_get_drvdata(card);
+
+	if (!pdata)
+		return -EINVAL;
+
+	switch (event) {
+	case SND_SOC_DAPM_POST_PMU:
+		if (pdata->lineout_amp_pinctrl && pdata->lineout_amp_active)
+			pinctrl_select_state(pdata->lineout_amp_pinctrl,
+					     pdata->lineout_amp_active);
+		else if (gpio_is_valid(pdata->lineout_amp_gpio))
+			gpio_set_value_cansleep(pdata->lineout_amp_gpio, 1);
+		break;
+	case SND_SOC_DAPM_PRE_PMD:
+		if (pdata->lineout_amp_pinctrl && pdata->lineout_amp_sleep)
+			pinctrl_select_state(pdata->lineout_amp_pinctrl,
+					     pdata->lineout_amp_sleep);
+		else if (gpio_is_valid(pdata->lineout_amp_gpio))
+			gpio_set_value_cansleep(pdata->lineout_amp_gpio, 0);
+		break;
+	}
+	return 0;
+}
+#endif
+
 static int msm_hifi_ctrl_event(struct snd_soc_dapm_widget *w,
 			       struct snd_kcontrol *k, int event)
 {
@@ -3329,11 +3367,19 @@ static const struct snd_soc_dapm_widget msm_dapm_widgets[] = {
 	SND_SOC_DAPM_SUPPLY("MCLK TX",  SND_SOC_NOPM, 0, 0,
 	msm_mclk_tx_event, SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
 
+#ifdef CONFIG_ARCH_PUCCI
+	SND_SOC_DAPM_SPK("Lineout_1 amp", msm_lineout_amp_event),
+#else
 	SND_SOC_DAPM_SPK("Lineout_1 amp", NULL),
+#endif
 	SND_SOC_DAPM_SPK("Lineout_2 amp", NULL),
 	SND_SOC_DAPM_SPK("hifi amp", msm_hifi_ctrl_event),
 	SND_SOC_DAPM_MIC("Handset Mic", NULL),
 	SND_SOC_DAPM_MIC("Headset Mic", NULL),
+#ifdef CONFIG_ARCH_PUCCI
+	SND_SOC_DAPM_MIC("Primary Mic", NULL),
+	SND_SOC_DAPM_MIC("Secondary Mic", NULL),
+#endif
 	SND_SOC_DAPM_MIC("ANCRight Headset Mic", NULL),
 	SND_SOC_DAPM_MIC("ANCLeft Headset Mic", NULL),
 	SND_SOC_DAPM_MIC("Analog Mic5", NULL),
@@ -4033,6 +4079,10 @@ static int msm_audrx_init(struct snd_soc_pcm_runtime *rtd)
 	snd_soc_dapm_ignore_suspend(dapm, "VIINPUT");
 	snd_soc_dapm_ignore_suspend(dapm, "ANC HPHL");
 	snd_soc_dapm_ignore_suspend(dapm, "ANC HPHR");
+#ifdef CONFIG_ARCH_PUCCI
+	snd_soc_dapm_ignore_suspend(dapm, "Primary Mic");
+	snd_soc_dapm_ignore_suspend(dapm, "Secondary Mic");
+#endif
 
 	snd_soc_dapm_sync(dapm);
 
@@ -7277,6 +7327,36 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 			ret);
 		goto err;
 	}
+
+#ifdef CONFIG_ARCH_PUCCI
+	pdata->lineout_amp_gpio = of_get_named_gpio(pdev->dev.of_node,
+					"qcom,lineout-amp-gpio", 0);
+	if (gpio_is_valid(pdata->lineout_amp_gpio)) {
+		ret = devm_gpio_request_one(&pdev->dev, pdata->lineout_amp_gpio,
+					    GPIOF_OUT_INIT_LOW,
+					    "lineoutamp_enable");
+		if (ret)
+			dev_warn(&pdev->dev,
+				 "lineout amp gpio %d request failed: %d\n",
+				 pdata->lineout_amp_gpio, ret);
+		pdata->lineout_amp_pinctrl = devm_pinctrl_get(&pdev->dev);
+		if (!IS_ERR_OR_NULL(pdata->lineout_amp_pinctrl)) {
+			pdata->lineout_amp_active = pinctrl_lookup_state(
+				pdata->lineout_amp_pinctrl, "amp_active");
+			if (IS_ERR(pdata->lineout_amp_active))
+				pdata->lineout_amp_active = NULL;
+			pdata->lineout_amp_sleep = pinctrl_lookup_state(
+				pdata->lineout_amp_pinctrl, "amp_sleep");
+			if (IS_ERR(pdata->lineout_amp_sleep))
+				pdata->lineout_amp_sleep = NULL;
+			if (pdata->lineout_amp_sleep)
+				pinctrl_select_state(pdata->lineout_amp_pinctrl,
+						     pdata->lineout_amp_sleep);
+		} else {
+			pdata->lineout_amp_pinctrl = NULL;
+		}
+	}
+#endif
 
 	match = of_match_node(sdm845_asoc_machine_of_match,
 			pdev->dev.of_node);

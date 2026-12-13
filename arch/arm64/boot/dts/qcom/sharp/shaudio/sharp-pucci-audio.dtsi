@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Sharp Pucci / QE72 Audio overlay (WCD934x Tavil + GPIO 63 Lineout amp, no WSA881x) */
+
+&snd_934x {
+	qcom,audio-routing =
+		"Lineout_1 amp", "LINEOUT1",
+		"AIF4 VI", "MCLK",
+		"RX_BIAS", "MCLK",
+		"MADINPUT", "MCLK",
+		"AMIC1", "MIC BIAS1",
+		"MIC BIAS1", "Primary Mic",
+		"AMIC2", "MIC BIAS2",
+		"MIC BIAS2", "Headset Mic",
+		"AMIC4", "MIC BIAS4",
+		"MIC BIAS4", "Secondary Mic";
+
+	qcom,wsa-max-devs = <0>;
+	/delete-property/ qcom,wsa-devs;
+	/delete-property/ qcom,wsa-aux-dev-prefix;
+	/delete-property/ qcom,usbc-analog-en1-gpio;
+
+	qcom,mbhc-audio-jack-type = "4-pole-jack";
+	qcom,msm-mbhc-usbc-audio-supported = <0>;
+	qcom,lineout-amp-gpio = <&tlmm 63 0>;
+	pinctrl-names = "amp_active", "amp_sleep";
+	pinctrl-0 = <&wcd_lineout_amp_en_active>;
+	pinctrl-1 = <&wcd_lineout_amp_en_idle>;
+};
+
+&wcd934x_cdc {
+	qcom,cdc-micbias1-mv = <2700>;
+	qcom,cdc-micbias2-mv = <2700>;
+	qcom,cdc-micbias4-mv = <2700>;
+	qcom,cdc-mad-dmic-rate = <4800000>;
+};
+
+&wcd_spi_0 {
+	qcom,master-bus-num = <8>;
+};
+
+&wsa881x_0211 { status = "disabled"; };
+&wsa881x_0212 { status = "disabled"; };
+&wsa881x_0213 { status = "disabled"; };
+&wsa881x_0214 { status = "disabled"; };

@@ -1,5 +1,9 @@
 menu "SHARP Platform Support"
 
+config ARCH_PUCCI
+	bool "SHARP AQUOS R2 Compact (Pucci / QE72) board support"
+	default n
+
 config SHARP_SMEM_CUST
 	bool "SHARP SMEM Common Area Support"
 	depends on QCOM_SMEM

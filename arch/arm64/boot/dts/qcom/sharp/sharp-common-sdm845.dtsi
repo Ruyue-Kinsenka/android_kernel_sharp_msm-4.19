@@ -173,3 +173,38 @@
 	qcom,lra-auto-mode;
 	status = "okay";
 };
+
+/* Phase 4A: Audio (WCD934x + GPIO 63 Lineout amp), FPC1291, Volume Down, disable nq@28 & wil6210 */
+#include "sharp_pinctrl/sharp-pinctrl-audio-pucci.dtsi"
+#include "shaudio/sharp-pucci-audio.dtsi"
+#include "sharp_pinctrl/sharp-pinctrl-pucchi-fpsensor.dtsi"
+#include "fingerprint/sharp-pucchi-fpsensor.dtsi"
+
+&qupv3_se3_i2c {
+	/delete-node/ nq@28;
+};
+
+&soc {
+	gpio_keys {
+		status = "disabled";
+	};
+
+	sharp_gpio_keys {
+		compatible = "gpio-keys";
+		label = "gpio-keys";
+
+		vol_down {
+			label = "volume_down";
+			gpios = <&pm8998_gpios 6 GPIO_ACTIVE_LOW>;
+			linux,input-type = <1>;
+			linux,code = <114>;
+			gpio-key,wakeup;
+			debounce-interval = <15>;
+			linux,can-disable;
+		};
+	};
+};
+
+&wil6210 {
+	status = "disabled";
+};
