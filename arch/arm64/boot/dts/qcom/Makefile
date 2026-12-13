@@ -8,7 +8,11 @@ ifeq ($(CONFIG_BUILD_ARM64_DT_OVERLAY),y)
 		sda845-v2-mtp-overlay.dtbo \
 		sda845-v2.1-mtp-overlay.dtbo \
 		sdm845-v2-qvr-dvt-overlay.dtbo \
-		sdm845-v2-qvr-evt-overlay.dtbo
+		sdm845-v2-qvr-evt-overlay.dtbo \
+		sharp-sdm845-pucci-v2-mtp-overlay.dtbo \
+		sharp-sdm845-pucci-v2.1-mtp-overlay.dtbo \
+		sharp-sdm845-QE72-v2-mtp-overlay.dtbo \
+		sharp-sdm845-QE72-v2.1-mtp-overlay.dtbo
 
 sdm845-mtp-overlay.dtbo-base := sdm845.dtb
 sdm845-v2-mtp-overlay.dtbo-base := sdm845-v2.dtb
@@ -18,6 +22,10 @@ sda845-v2-mtp-overlay.dtbo-base := sda845-v2.dtb
 sda845-v2.1-mtp-overlay.dtbo-base := sda845-v2.1.dtb
 sdm845-v2-qvr-dvt-overlay.dtbo-base := sdm845-v2.dtb
 sdm845-v2-qvr-evt-overlay.dtbo-base := sdm845-v2.dtb
+sharp-sdm845-pucci-v2-mtp-overlay.dtbo-base := sdm845-v2.dtb
+sharp-sdm845-pucci-v2.1-mtp-overlay.dtbo-base := sdm845-v2.1.dtb
+sharp-sdm845-QE72-v2-mtp-overlay.dtbo-base := sdm845-v2.dtb
+sharp-sdm845-QE72-v2.1-mtp-overlay.dtbo-base := sdm845-v2.1.dtb
 else
 dtb-$(CONFIG_ARCH_SDM845) += \
 	sdm845-mtp.dtb \

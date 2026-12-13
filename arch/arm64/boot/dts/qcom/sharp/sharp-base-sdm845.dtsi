@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Sharp SDM845 base DTS overrides for Pucci / QE72 (803SH)
+ */
+
+/ {
+	aliases {
+		/delete-property/ i2c0;
+		/delete-property/ i2c1;
+		/delete-property/ spi0;
+		/delete-property/ serial0;
+
+		i2c3  = &qupv3_se3_i2c;
+		i2c5  = &qupv3_se5_i2c;
+		i2c7  = &qupv3_se7_i2c;
+		i2c10 = &qupv3_se10_i2c;
+		i2c11 = &qupv3_se11_i2c;
+		spi0  = &qupv3_se0_spi;
+		spi5  = &qupv3_se5_spi;
+		spi8  = &qupv3_se8_spi;
+		uart9 = &qupv3_se9_2uart;
+	};
+
+	reserved-memory {
+		/*
+		 * Sharp enlarged TZ TA region from 34M to 62M: 0x85fc0000..0x8ab00000.
+		 * Keep cmd_db@85fe0000 (0x20000) and smem_mem@86000000 (0x200000),
+		 * and extend removed_region1@86200000 to cover up to 0x8ab00000 (0x4900000).
+		 */
+		/delete-node/ removed_region@86200000;
+		removed_region1: removed_region@86200000 {
+			no-map;
+			reg = <0 0x86200000 0 0x4900000>;
+		};
+
+		/* Sharp WFD qseecom_mem expansion at 0x97c00000 (28 MiB) */
+		/delete-node/ qseecom_region@0x8ab00000;
+		qseecom_mem: qseecom_region@0x8ab00000 {
+			compatible = "shared-dma-pool";
+			no-map;
+			reg = <0 0x97c00000 0 0x1c00000>;
+		};
+	};
+};
+
+&storage_cd {
+	config {
+		/delete-property/ bias-pull-up;
+	};
+};

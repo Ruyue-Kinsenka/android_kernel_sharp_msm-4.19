@@ -944,6 +944,8 @@ config MSM_BAM_DMUX
 	 provides a means to support more logical channels
 	 via muxing than BAM could without muxing.
 
+source "drivers/soc/qcom/sharp/Kconfig"
+
 endmenu
 
 config QCOM_HYP_CORE_CTL

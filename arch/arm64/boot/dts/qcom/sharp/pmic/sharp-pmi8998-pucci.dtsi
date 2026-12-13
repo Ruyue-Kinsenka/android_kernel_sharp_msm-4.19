@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0-only
+&vendor {
+	sharp_845_3rd_batterydata: qcom,battery-data {
+		#include "fg-gen3-batterydata-sharp-845-3rd.dtsi"
+	};
+};
+
+&pmi8998_charger {
+	qcom,battery-data = <&sharp_845_3rd_batterydata>;
+};
+
+&pmi8998_fg {
+	qcom,battery-data = <&sharp_845_3rd_batterydata>;
+	qcom,fg-rsense-sel = <0>;
+};

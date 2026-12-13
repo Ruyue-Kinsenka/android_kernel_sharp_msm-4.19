@@ -13,3 +13,5 @@
 	qcom,board-id = <0 0>;
 };
 
+
+#include "sharp/sharp-base-sdm845.dtsi"

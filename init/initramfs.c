@@ -653,14 +653,32 @@ static void __init populate_initrd_image(char *err)
 }
 #endif /* CONFIG_BLK_DEV_RAM */
 
+void __init pucci_flag_normal_boot(void)
+{
+	char *cmdline;
+
+	if (strstr(saved_command_line, "androidboot.force_normal_boot="))
+		return;
+
+	cmdline = kzalloc(strlen(saved_command_line) +
+			  sizeof(" androidboot.force_normal_boot=1"),
+			  GFP_KERNEL);
+	if (cmdline) {
+		strcpy(cmdline, saved_command_line);
+		strcat(cmdline, " androidboot.force_normal_boot=1");
+		saved_command_line = cmdline;
+	} else {
+		pr_err("initramfs: failed to flag normal boot\n");
+	}
+}
+
 static int __init populate_rootfs(void)
 {
 	char *err;
 
 	if (do_skip_initramfs) {
-		if (initrd_start)
-			free_initrd();
-		return default_rootfs();
+		pucci_flag_normal_boot();
+		do_skip_initramfs = 0;
 	}
 
 	/* Load the built in initramfs */

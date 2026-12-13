@@ -25,6 +25,7 @@
 #include <linux/ioport.h>
 #include <linux/init.h>
 #include <linux/initrd.h>
+#include <linux/initramfs.h>
 #include <linux/bootmem.h>
 #include <linux/acpi.h>
 #include <linux/console.h>
@@ -1187,8 +1188,14 @@ static noinline void __init kernel_init_freeable(void)
 
 	if (ksys_access((const char __user *)
 			ramdisk_execute_command, 0) != 0) {
+#if IS_BUILTIN(CONFIG_BLK_DEV_INITRD)
+		pucci_flag_normal_boot();
+		ramdisk_execute_command = "/init";
+		wait_for_device_probe();
+#else
 		ramdisk_execute_command = NULL;
 		prepare_namespace();
+#endif
 	}
 
 	/*
