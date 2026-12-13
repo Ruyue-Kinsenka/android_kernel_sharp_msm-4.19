@@ -642,15 +642,18 @@ static int msm_geni_serial_ioctl(struct uart_port *uport, unsigned int cmd,
 	enum uart_error_code uart_error;
 
 	switch (cmd) {
-	case TIOCPMGET: {
+	case TIOCPMGET:
+	case 0x5441: { /* Legacy 4.9 TIOCPMGET */
 		ret = vote_clock_on(uport);
 		break;
 	}
-	case TIOCPMPUT: {
+	case TIOCPMPUT:
+	case 0x5442: { /* Legacy 4.9 TIOCPMPUT */
 		ret = vote_clock_off(uport);
 		break;
 	}
-	case TIOCPMACT: {
+	case TIOCPMACT:
+	case 0x5443: { /* Legacy 4.9 TIOCPMACT */
 		ret = !pm_runtime_status_suspended(uport->dev);
 		break;
 	}
@@ -2844,10 +2847,8 @@ static void msm_geni_serial_set_termios(struct uart_port *uport,
 	if (termios->c_cflag & CRTSCTS) {
 		tx_trans_cfg &= ~UART_CTS_MASK;
 		uport->status |= UPSTAT_AUTOCTS;
-		msm_geni_serial_set_manual_flow(true, port);
 	} else {
 		tx_trans_cfg |= UART_CTS_MASK;
-		msm_geni_serial_set_manual_flow(false, port);
 		/* status bits to ignore */
 	}
 
@@ -2857,6 +2858,15 @@ static void msm_geni_serial_set_termios(struct uart_port *uport,
 	geni_serial_write_term_regs(uport, port->loopback, tx_trans_cfg,
 		tx_parity_cfg, rx_trans_cfg, rx_parity_cfg, bits_per_char,
 		stop_bit_len, ser_clk_cfg);
+
+	/*
+	 * Only update SE_UART_MANUAL_RFR AFTER baud/termios registers are written
+	 * and never override an explicit client manual flow-off (e.g. BT HAL
+	 * holding RTS de-asserted across a 3.2Mbps baud switch).
+	 */
+	if (!port->manual_flow)
+		msm_geni_serial_set_manual_flow(!!(termios->c_cflag & CRTSCTS),
+						port);
 
 	IPC_LOG_MSG(port->ipc_log_misc, "%s: baud %d\n", __func__, baud);
 	IPC_LOG_MSG(port->ipc_log_misc, "Tx: trans_cfg%d parity %d\n",

@@ -2664,8 +2664,14 @@ long tty_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		tty_warn_deprecated_flags(p);
 		break;
 	case TIOCGPTPEER:
-		/* Special because the struct file is needed */
-		return ptm_open_peer(file, tty, (int)arg);
+		/*
+		 * Legacy 4.9 Qualcomm BT HALs use 0x5441 for TIOCPMGET on
+		 * serial ports. Only intercept for actual PTY devices; let
+		 * serial TTYs fall through to tty->ops->ioctl().
+		 */
+		if (tty->driver->type == TTY_DRIVER_TYPE_PTY)
+			return ptm_open_peer(file, tty, (int)arg);
+		break;
 	default:
 		retval = tty_jobctrl_ioctl(tty, real_tty, file, cmd, arg);
 		if (retval != -ENOIOCTLCMD)
