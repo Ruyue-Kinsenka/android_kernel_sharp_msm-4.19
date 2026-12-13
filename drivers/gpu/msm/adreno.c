@@ -24,6 +24,12 @@
 #include "adreno_iommu.h"
 #include "adreno_llc.h"
 #include "adreno_trace.h"
+
+#undef MODULE_PARAM_PREFIX
+#define MODULE_PARAM_PREFIX "adreno."
+bool adreno_nopreempt;
+module_param_named(nopreempt, adreno_nopreempt, bool, 0444);
+
 #include "kgsl_trace.h"
 
 /* Include the master list of GPU cores that are supported */

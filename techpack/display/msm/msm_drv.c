@@ -866,7 +866,6 @@ static int msm_drm_init(struct device *dev, struct drm_driver *drv)
 	struct msm_kms *kms = NULL;
 	int ret;
 	struct sched_param param = { 0 };
-	struct drm_crtc *crtc;
 
 	ddev = drm_dev_alloc(drv, dev);
 	if (!ddev) {
@@ -940,8 +939,11 @@ static int msm_drm_init(struct device *dev, struct drm_driver *drv)
 		goto fail;
 	}
 
-	drm_for_each_crtc(crtc, ddev)
-		drm_crtc_vblank_reset(crtc);
+	/*
+	 * Do not lock CRTC vblank into inmodeset at boot: prebuilt 4.9 HWC
+	 * arms DRM_VBLANK_EVENT during cont_splash before the first modeset
+	 * and stops retrying if drmWaitVBlank returns -EINVAL.
+	 */
 
 	if (kms) {
 		pm_runtime_get_sync(dev);
@@ -2247,6 +2249,7 @@ static struct platform_driver msm_platform_driver = {
 		.of_match_table = dt_match,
 		.pm     = &msm_pm_ops,
 		.suppress_bind_attrs = true,
+		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
 	},
 };
 

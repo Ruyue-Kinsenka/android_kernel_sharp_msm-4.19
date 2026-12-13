@@ -1540,13 +1540,15 @@ static int _sde_rm_make_lm_rsvp(struct sde_rm *rm, struct sde_rm_rsvp *rsvp,
 
 	/* Check if splash data provided lm_ids */
 	if (splash_display) {
-		hw_ids = splash_display->lm_ids;
 		for (i = 0; i < splash_display->lm_cnt; i++)
 			SDE_DEBUG("splash_display->lm_ids[%d] = %d\n",
 				i, splash_display->lm_ids[i]);
 
-		if (splash_display->lm_cnt != reqs->topology->num_lm)
-			SDE_DEBUG("Configured splash LMs != needed LM cnt\n");
+		if (splash_display->lm_cnt == reqs->topology->num_lm)
+			hw_ids = splash_display->lm_ids;
+		else
+			SDE_DEBUG("Configured splash LMs (%d) != needed LM cnt (%d)\n",
+				splash_display->lm_cnt, reqs->topology->num_lm);
 	}
 
 	/*
@@ -1568,10 +1570,11 @@ static int _sde_rm_make_ctl_rsvp(struct sde_rm *rm, struct sde_rm_rsvp *rsvp,
 
 	/* Check if splash data provided ctl_ids */
 	if (splash_display) {
-		hw_ids = splash_display->ctl_ids;
 		for (i = 0; i < splash_display->ctl_cnt; i++)
 			SDE_DEBUG("splash_display->ctl_ids[%d] = %d\n",
 				i, splash_display->ctl_ids[i]);
+		if (splash_display->ctl_cnt == reqs->topology->num_ctl)
+			hw_ids = splash_display->ctl_ids;
 	}
 
 	/*
@@ -1599,10 +1602,11 @@ static int _sde_rm_make_dsc_rsvp(struct sde_rm *rm, struct sde_rm_rsvp *rsvp,
 
 	/* Check if splash data provided dsc_ids */
 	if (splash_display) {
-		hw_ids = splash_display->dsc_ids;
 		for (i = 0; i < splash_display->dsc_cnt; i++)
 			SDE_DEBUG("splash_data.dsc_ids[%d] = %d\n",
 				i, splash_display->dsc_ids[i]);
+		if (splash_display->dsc_cnt == reqs->topology->num_comp_enc)
+			hw_ids = splash_display->dsc_ids;
 	}
 
 	ret = _sde_rm_reserve_dsc(rm, rsvp, reqs->topology, hw_ids);
@@ -1787,10 +1791,18 @@ int sde_rm_cont_splash_res_init(struct msm_drm_private *priv,
 			_sde_rm_get_hw_blk_for_cont_splash(rm,
 					ctl, splash_display);
 			splash_display->cont_splash_enabled = true;
-			splash_display->ctl_ids[splash_display->ctl_cnt++] =
-				iter_c.blk->id;
+			if (splash_display->ctl_cnt < MAX_DATA_PATH_PER_DSIPLAY)
+				splash_display->ctl_ids[splash_display->ctl_cnt++] =
+					iter_c.blk->id;
 		}
-		index++;
+		/*
+		 * On legacy non-ACTIVE_CFG targets (SDM845), a single dual-MIPI
+		 * split display spans CTL_0 + CTL_1. Keep collecting all active
+		 * CTLs into splash_display[0].
+		 */
+		if (IS_SDE_CTL_REV_100(cat->ctl_rev) ||
+				splash_data->num_splash_displays > 1)
+			index++;
 	}
 
 	return 0;

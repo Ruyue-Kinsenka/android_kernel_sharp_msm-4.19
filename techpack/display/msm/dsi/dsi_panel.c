@@ -5,6 +5,7 @@
  */
 
 #include <linux/delay.h>
+#include <linux/clk.h>
 #include <linux/slab.h>
 #include <linux/gpio.h>
 #include <linux/of_gpio.h>
@@ -448,6 +449,84 @@ static int dsi_panel_set_pinctrl_state(struct dsi_panel *panel, bool enable)
 }
 
 
+
+int dsi_panel_set_ext_clk_state(struct dsi_panel *panel, bool enable)
+{
+	int rc = 0;
+	u32 sleep_us;
+
+	if (!panel || !panel->ext_clk)
+		return 0;
+
+	if (enable) {
+		if (panel->ext_clk_enabled)
+			return 0;
+		rc = clk_prepare_enable(panel->ext_clk);
+		if (rc) {
+			DSI_ERR("[%s] failed to enable ext_clk, rc=%d\n",
+				panel->name, rc);
+		} else {
+			panel->ext_clk_enabled = true;
+			if (panel->ext_clk_post_on_sleep_ms) {
+				sleep_us = panel->ext_clk_post_on_sleep_ms * 1000;
+				usleep_range(sleep_us, sleep_us + 100);
+			}
+		}
+	} else {
+		if (!panel->ext_clk_enabled)
+			return 0;
+		clk_disable_unprepare(panel->ext_clk);
+		panel->ext_clk_enabled = false;
+		if (panel->ext_clk_post_off_sleep_ms) {
+			sleep_us = panel->ext_clk_post_off_sleep_ms * 1000;
+			usleep_range(sleep_us, sleep_us + 100);
+		}
+	}
+
+	return rc;
+}
+
+static int dsi_panel_ext_clk_init(struct dsi_panel *panel)
+{
+	struct clk *clk;
+	struct dsi_parser_utils *utils = &panel->utils;
+
+	if (!panel || !panel->parent)
+		return 0;
+
+	clk = devm_clk_get(panel->parent, "consumer_s-div_clk-name");
+	if (IS_ERR_OR_NULL(clk)) {
+		panel->ext_clk = NULL;
+		return 0;
+	}
+
+	panel->ext_clk = clk;
+	panel->ext_clk_enabled = false;
+	if (utils->read_u32(utils->data, "sharp,ext_clk-post-on-sleep-ms",
+			    &panel->ext_clk_post_on_sleep_ms))
+		panel->ext_clk_post_on_sleep_ms = 1;
+	if (utils->read_u32(utils->data, "sharp,ext_clk-post-off-sleep-ms",
+			    &panel->ext_clk_post_off_sleep_ms))
+		panel->ext_clk_post_off_sleep_ms = 1;
+
+	DSI_INFO("[%s] initialized Sharp ext_clk (on=%ums off=%ums)\n",
+		 panel->name, panel->ext_clk_post_on_sleep_ms,
+		 panel->ext_clk_post_off_sleep_ms);
+	return 0;
+}
+
+static void dsi_panel_ext_clk_deinit(struct dsi_panel *panel)
+{
+	if (!panel || !panel->ext_clk)
+		return;
+	if (panel->ext_clk_enabled) {
+		clk_disable_unprepare(panel->ext_clk);
+		panel->ext_clk_enabled = false;
+	}
+	devm_clk_put(panel->parent, panel->ext_clk);
+	panel->ext_clk = NULL;
+}
+
 static int dsi_panel_power_on(struct dsi_panel *panel)
 {
 	int rc = 0;
@@ -471,6 +550,10 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 		goto error_disable_gpio;
 	}
 
+	rc = dsi_panel_set_ext_clk_state(panel, true);
+	if (rc)
+		DSI_ERR("[%s] failed to enable ext_clk, rc=%d\n", panel->name, rc);
+
 	goto exit;
 
 error_disable_gpio:
@@ -493,12 +576,19 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 {
 	int rc = 0;
 
+	rc = dsi_panel_set_ext_clk_state(panel, false);
+	if (rc)
+		DSI_ERR("[%s] failed to disable ext_clk, rc=%d\n", panel->name, rc);
+
 	if (gpio_is_valid(panel->reset_config.disp_en_gpio))
 		gpio_set_value(panel->reset_config.disp_en_gpio, 0);
 
 	if (gpio_is_valid(panel->reset_config.reset_gpio) &&
-					!panel->reset_gpio_always_on)
+					!panel->reset_gpio_always_on) {
 		gpio_set_value(panel->reset_config.reset_gpio, 0);
+		if (panel->ext_clk)
+			usleep_range(2000, 2100);
+	}
 
 	if (gpio_is_valid(panel->reset_config.lcd_mode_sel_gpio))
 		gpio_set_value(panel->reset_config.lcd_mode_sel_gpio, 0);
@@ -3543,6 +3633,8 @@ int dsi_panel_drv_init(struct dsi_panel *panel,
 		goto error_pinctrl_deinit;
 	}
 
+	dsi_panel_ext_clk_init(panel);
+
 	rc = dsi_panel_bl_register(panel);
 	if (rc) {
 		if (rc != -EPROBE_DEFER)
@@ -3579,6 +3671,8 @@ int dsi_panel_drv_deinit(struct dsi_panel *panel)
 	if (rc)
 		DSI_ERR("[%s] failed to unregister backlight, rc=%d\n",
 		       panel->name, rc);
+
+	dsi_panel_ext_clk_deinit(panel);
 
 	rc = dsi_panel_gpio_release(panel);
 	if (rc)

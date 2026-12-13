@@ -811,14 +811,34 @@ EXPORT_SYMBOL(drm_mode_vrefresh);
  * The vdisplay value will be doubled if the specified mode is a stereo mode of
  * the appropriate layout.
  */
-void drm_mode_get_hv_timing(const struct drm_display_mode *mode,
-			    int *hdisplay, int *vdisplay)
+/* Sharp Pucci C2: 1080x2280 glass centered inside 1440x2280 Rosetta DDIC */
+static int pucci_store_hdisplay = 1440;
+
+void drm_mode_get_hv_timing_pucci(const struct drm_display_mode *mode,
+				  int *hdisplay, int *vdisplay,
+				  bool main_display)
 {
 	struct drm_display_mode adjusted = *mode;
 
 	drm_mode_set_crtcinfo(&adjusted, CRTC_STEREO_DOUBLE_ONLY);
-	*hdisplay = adjusted.crtc_hdisplay;
+	if (main_display) {
+		if (adjusted.crtc_hdisplay == 720)
+			*hdisplay = 540;
+		else if (adjusted.crtc_hdisplay == 1440)
+			*hdisplay = 1080;
+		else
+			*hdisplay = adjusted.crtc_hdisplay;
+	} else {
+		*hdisplay = adjusted.crtc_hdisplay;
+	}
 	*vdisplay = adjusted.crtc_vdisplay;
+}
+EXPORT_SYMBOL(drm_mode_get_hv_timing_pucci);
+
+void drm_mode_get_hv_timing(const struct drm_display_mode *mode,
+			    int *hdisplay, int *vdisplay)
+{
+	drm_mode_get_hv_timing_pucci(mode, hdisplay, vdisplay, false);
 }
 EXPORT_SYMBOL(drm_mode_get_hv_timing);
 
@@ -1631,8 +1651,9 @@ EXPORT_SYMBOL(drm_mode_create_from_cmdline_mode);
  * Convert a drm_display_mode into a drm_mode_modeinfo structure to return to
  * the user.
  */
-void drm_mode_convert_to_umode(struct drm_mode_modeinfo *out,
-			       const struct drm_display_mode *in)
+void drm_mode_convert_to_umode_pucci(struct drm_mode_modeinfo *out,
+				     const struct drm_display_mode *in,
+				     bool main_display)
 {
 	WARN(in->hdisplay > USHRT_MAX || in->hsync_start > USHRT_MAX ||
 	     in->hsync_end > USHRT_MAX || in->htotal > USHRT_MAX ||
@@ -1642,7 +1663,19 @@ void drm_mode_convert_to_umode(struct drm_mode_modeinfo *out,
 	     "timing values too large for mode info\n");
 
 	out->clock = in->clock;
-	out->hdisplay = in->hdisplay;
+	if (main_display) {
+		if (in->hdisplay == 1440) {
+			pucci_store_hdisplay = in->hdisplay;
+			out->hdisplay = 1080;
+		} else if (in->hdisplay == 720) {
+			pucci_store_hdisplay = 2 * in->hdisplay;
+			out->hdisplay = 540;
+		} else {
+			out->hdisplay = in->hdisplay;
+		}
+	} else {
+		out->hdisplay = in->hdisplay;
+	}
 	out->hsync_start = in->hsync_start;
 	out->hsync_end = in->hsync_end;
 	out->htotal = in->htotal;
@@ -1679,6 +1712,12 @@ void drm_mode_convert_to_umode(struct drm_mode_modeinfo *out,
 	out->name[DRM_DISPLAY_MODE_LEN-1] = 0;
 }
 
+void drm_mode_convert_to_umode(struct drm_mode_modeinfo *out,
+			       const struct drm_display_mode *in)
+{
+	drm_mode_convert_to_umode_pucci(out, in, false);
+}
+
 /**
  * drm_crtc_convert_umode - convert a modeinfo into a drm_display_mode
  * @dev: drm device
@@ -1691,15 +1730,25 @@ void drm_mode_convert_to_umode(struct drm_mode_modeinfo *out,
  * Returns:
  * Zero on success, negative errno on failure.
  */
-int drm_mode_convert_umode(struct drm_device *dev,
-			   struct drm_display_mode *out,
-			   const struct drm_mode_modeinfo *in)
+int drm_mode_convert_umode_pucci(struct drm_device *dev,
+				 struct drm_display_mode *out,
+				 const struct drm_mode_modeinfo *in,
+				 bool main_display)
 {
 	if (in->clock > INT_MAX || in->vrefresh > INT_MAX)
 		return -ERANGE;
 
 	out->clock = in->clock;
-	out->hdisplay = in->hdisplay;
+	if (main_display) {
+		if (in->hdisplay == 1080)
+			out->hdisplay = pucci_store_hdisplay;
+		else if (in->hdisplay == 540)
+			out->hdisplay = pucci_store_hdisplay / 2;
+		else
+			out->hdisplay = in->hdisplay;
+	} else {
+		out->hdisplay = in->hdisplay;
+	}
 	out->hsync_start = in->hsync_start;
 	out->hsync_end = in->hsync_end;
 	out->htotal = in->htotal;
@@ -1752,6 +1801,14 @@ int drm_mode_convert_umode(struct drm_device *dev,
 	drm_mode_set_crtcinfo(out, CRTC_INTERLACE_HALVE_V);
 
 	return 0;
+}
+EXPORT_SYMBOL_GPL(drm_mode_convert_umode_pucci);
+
+int drm_mode_convert_umode(struct drm_device *dev,
+			   struct drm_display_mode *out,
+			   const struct drm_mode_modeinfo *in)
+{
+	return drm_mode_convert_umode_pucci(dev, out, in, false);
 }
 EXPORT_SYMBOL_GPL(drm_mode_convert_umode);
 

@@ -394,7 +394,8 @@ int drm_atomic_set_mode_for_crtc(struct drm_crtc_state *state,
 	state->mode_blob = NULL;
 
 	if (mode) {
-		drm_mode_convert_to_umode(&umode, mode);
+		drm_mode_convert_to_umode_pucci(&umode, mode,
+						drm_crtc_index(crtc) == 0);
 		state->mode_blob =
 			drm_property_create_blob(state->crtc->dev,
 		                                 sizeof(umode),
@@ -453,8 +454,9 @@ int drm_atomic_set_mode_prop_for_crtc(struct drm_crtc_state *state,
 			return -EINVAL;
 		}
 
-		ret = drm_mode_convert_umode(crtc->dev,
-					     &state->mode, blob->data);
+		ret = drm_mode_convert_umode_pucci(crtc->dev,
+						   &state->mode, blob->data,
+						   drm_crtc_index(crtc) == 0);
 		if (ret) {
 			DRM_DEBUG_ATOMIC("[CRTC:%d:%s] invalid mode (ret=%d, status=%s):\n",
 					 crtc->base.id, crtc->name,
@@ -910,6 +912,8 @@ static int drm_atomic_plane_set_property(struct drm_plane *plane,
 	} else if (property == plane->alpha_property) {
 		state->alpha = val;
 	} else if (property == plane->rotation_property) {
+		if ((val & DRM_MODE_ROTATE_MASK) == 0)
+			val |= DRM_MODE_ROTATE_0;
 		if (!is_power_of_2(val & DRM_MODE_ROTATE_MASK)) {
 			DRM_DEBUG_ATOMIC("[PLANE:%d:%s] bad rotation bitmask: 0x%llx\n",
 					 plane->base.id, plane->name, val);

@@ -16,6 +16,8 @@
 #include "adreno_trace.h"
 #include "kgsl_trace.h"
 
+extern bool adreno_nopreempt;
+
 
 #define RB_HOSTPTR(_rb, _pos) \
 	((unsigned int *) ((_rb)->buffer_desc.hostptr + \
@@ -367,8 +369,10 @@ int adreno_ringbuffer_probe(struct adreno_device *adreno_dev)
 	int status = -ENOMEM;
 
 	if (!adreno_is_a3xx(adreno_dev)) {
-		unsigned int priv =
-			KGSL_MEMDESC_RANDOM | KGSL_MEMDESC_PRIVILEGED;
+		unsigned int priv = KGSL_MEMDESC_RANDOM;
+
+		if (ADRENO_FEATURE(adreno_dev, ADRENO_APRIV))
+			priv |= KGSL_MEMDESC_PRIVILEGED;
 
 		status = kgsl_allocate_global(device, &device->scratch,
 				PAGE_SIZE, 0, priv, "scratch");
@@ -376,7 +380,7 @@ int adreno_ringbuffer_probe(struct adreno_device *adreno_dev)
 			return status;
 	}
 
-	if (ADRENO_FEATURE(adreno_dev, ADRENO_PREEMPTION))
+	if (!adreno_nopreempt && ADRENO_FEATURE(adreno_dev, ADRENO_PREEMPTION))
 		adreno_dev->num_ringbuffers = gpudev->num_prio_levels;
 	else
 		adreno_dev->num_ringbuffers = 1;
@@ -387,7 +391,7 @@ int adreno_ringbuffer_probe(struct adreno_device *adreno_dev)
 			break;
 	}
 
-	if (!status && ADRENO_FEATURE(adreno_dev, ADRENO_PREEMPTION)) {
+	if (!status && !adreno_nopreempt && ADRENO_FEATURE(adreno_dev, ADRENO_PREEMPTION)) {
 		int r = 0;
 
 		if (gpudev->preemption_init)
@@ -430,7 +434,7 @@ void adreno_ringbuffer_close(struct adreno_device *adreno_dev)
 	FOR_EACH_RINGBUFFER(adreno_dev, rb, i)
 		_adreno_ringbuffer_close(adreno_dev, rb);
 
-	if (ADRENO_FEATURE(adreno_dev, ADRENO_PREEMPTION))
+	if (!adreno_nopreempt && ADRENO_FEATURE(adreno_dev, ADRENO_PREEMPTION))
 		if (gpudev->preemption_close)
 			gpudev->preemption_close(adreno_dev);
 }

@@ -4897,6 +4897,11 @@ int dsi_display_cont_splash_config(void *dsi_display)
 		goto clks_disabled;
 	}
 
+	rc = dsi_panel_set_ext_clk_state(display->panel, true);
+	if (rc)
+		DSI_ERR("[%s] failed to enable ext_clk for cont splash, rc=%d\n",
+			display->panel->name, rc);
+
 	dsi_config_host_engine_state_for_cont_splash(display);
 	mutex_unlock(&display->display_lock);
 
@@ -5186,7 +5191,6 @@ static int dsi_display_bind(struct device *dev,
 			       display->name, rc);
 		goto error_host_deinit;
 	}
-
 	DSI_INFO("Successfully bind display panel '%s'\n", display->name);
 	display->drm_dev = drm;
 
@@ -5301,6 +5305,7 @@ static struct platform_driver dsi_display_driver = {
 		.name = "msm-dsi-display",
 		.of_match_table = dsi_display_dt_match,
 		.suppress_bind_attrs = true,
+		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
 	},
 };
 
@@ -5401,8 +5406,12 @@ int dsi_display_dev_probe(struct platform_device *pdev)
 
 		/* The panel name should be same as UEFI name index */
 		panel_node = of_find_node_by_name(mdp_node, boot_disp->name);
-		if (!panel_node)
-			DSI_WARN("panel_node %s not found\n", boot_disp->name);
+		if (!panel_node) {
+			DSI_WARN("panel_node %s not found, falling back to default\n",
+				 boot_disp->name);
+			panel_node = of_parse_phandle(node,
+					"qcom,dsi-default-panel", 0);
+		}
 	} else {
 		panel_node = of_parse_phandle(node,
 				"qcom,dsi-default-panel", 0);

@@ -10,7 +10,7 @@
  * GNU General Public License for more details.
  */
 #include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
 
 /*****************************************/
 /*  pm8998: qcom,pm8998 alias            */
@@ -41,6 +41,7 @@
 /*****************************************/
 
 &pm8998_gpios {
+
 //	compatible = "qcom,spmi-gpio";
 //	reg = <0xc000 0x1a00>;
 //	interrupts = <0x0 0xc0 0 IRQ_TYPE_NONE>,
@@ -296,99 +297,51 @@
 /*****************************************/
 /*  pm8998: rpm-regulator              */
 /*****************************************/
-&soc {
-	rpmh-regulator-ldoa10 {
-		qcom,send-defaults;
-		pm8998_l10: regulator-l10 {	/* SIM2 */
-			regulator-min-microvolt = <1800000>;
-			regulator-max-microvolt = <1800000>;
-			qcom,init-voltage = <1800000>;
-			qcom,init-mode = <RPMH_REGULATOR_MODE_LPM>;
-			qcom,init-enable = <0>;
-		};
-	};
-
-	rpmh-regulator-ldoa14 {
-		qcom,send-defaults;
-		pm8998_l14: regulator-l14 {	/* LCD driver digital */
-			regulator-min-microvolt = <1800000>;
-			regulator-max-microvolt = <1800000>;
-			qcom,init-voltage = <1800000>;
-			qcom,init-mode = <RPMH_REGULATOR_MODE_HPM>;
-			qcom,init-enable = <1>;
-		};
-	};
-
-	rpmh-regulator-ldoa18 {
-		qcom,send-defaults;
-		pm8998_l18: regulator-l18 {	/* DTV LNA */
-			regulator-min-microvolt = <2856000>;
-			regulator-max-microvolt = <2856000>;
-			qcom,init-voltage = <2856000>;
-			qcom,init-mode = <RPMH_REGULATOR_MODE_HPM>;
-			qcom,init-enable = <0>;
-		};
-	};
-
-	rpmh-regulator-ldoa19 {
-		qcom,send-defaults;
-		pm8998_l19: regulator-l19 {	/* Proximity */
-			regulator-min-microvolt = <2952000>;
-			regulator-max-microvolt = <2952000>;
-			qcom,init-voltage = <2952000>;
-			qcom,init-mode = <RPMH_REGULATOR_MODE_LPM>;
-			qcom,init-enable = <0>;
-		};
-	};
-
-	rpmh-regulator-ldoa21 {
-		qcom,send-defaults;
-		pm8998_l21: regulator-l21 {	/* Camera AF driver */
-			regulator-min-microvolt = <2952000>;
-			regulator-max-microvolt = <2952000>;
-			qcom,init-voltage = <2952000>;
-			qcom,init-mode = <RPMH_REGULATOR_MODE_HPM>;
-			qcom,init-enable = <0>;
-		};
-	};
-
-	rpmh-regulator-ldoa22 {
-//		qcom,use-awake-state;
-		qcom,send-defaults;
-		pm8998_l22: regulator-l22 {	/* Fingerprint */
-			regulator-min-microvolt = <1800000>;
-			regulator-max-microvolt = <1800000>;
-			qcom,init-voltage = <1800000>;
-			qcom,init-enable = <0>;
-		};
-	};
-
-	rpmh-regulator-ldoa28 {
-		qcom,send-defaults;
-		pm8998_l28: regulator-l28 {	/* Touch panel analog */
-			regulator-min-microvolt = <3000000>;
-			regulator-max-microvolt = <3000000>;
-			qcom,init-voltage = <3000000>;
-			qcom,init-mode = <RPMH_REGULATOR_MODE_HPM>;
-			/delete-property/ qcom,init-enable;
-		};
-	};
-
-	rpmh-regulator-vsa1 {
-		qcom,send-defaults;
-		pm8998_lvs1: regulator-lvs1 {	/* Camera IO */
-			qcom,init-enable = <0>;
-		};
-	};
-
-	rpmh-regulator-vsa2 {
-		qcom,send-defaults;
-		pm8998_lvs2: regulator-lvs2 {	/* Touch panel digital and /IO */
-			/delete-property/ qcom,init-enable;
-		};
-	};
+/* Override existing 4.19 apps_rsc rpmh-regulators directly by phandle (never shadow labels!) */
+&pm8998_l10 {
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	qcom,init-voltage = <1800000>;
+	qcom,init-mode = <RPMH_REGULATOR_MODE_LPM>;
 };
-/*****************************************/
-/*  qpnp-adc-voltage                     */
-/*****************************************/
 
+&pm8998_l14 {
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1880000>;
+	qcom,init-voltage = <1800000>;
+	qcom,init-mode = <RPMH_REGULATOR_MODE_HPM>;
+};
+
+&pm8998_l18 {
+	regulator-min-microvolt = <2856000>;
+	regulator-max-microvolt = <2856000>;
+	qcom,init-voltage = <2856000>;
+	qcom,init-mode = <RPMH_REGULATOR_MODE_LPM>;
+};
+
+&pm8998_l19 {
+	regulator-min-microvolt = <2952000>;
+	regulator-max-microvolt = <2952000>;
+	qcom,init-voltage = <2952000>;
+	qcom,init-mode = <RPMH_REGULATOR_MODE_LPM>;
+	qcom,init-enable = <1>;
+};
+
+&pm8998_l21 {
+	regulator-min-microvolt = <2952000>;
+	regulator-max-microvolt = <2952000>;
+	qcom,init-voltage = <2952000>;
+	qcom,init-mode = <RPMH_REGULATOR_MODE_LPM>;
+};
+
+&pm8998_l22 {
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	qcom,init-voltage = <1800000>;
+};
+
+&pm8998_l28 {
+	regulator-min-microvolt = <3000000>;
+	regulator-max-microvolt = <3000000>;
+	qcom,init-voltage = <3000000>;
+};

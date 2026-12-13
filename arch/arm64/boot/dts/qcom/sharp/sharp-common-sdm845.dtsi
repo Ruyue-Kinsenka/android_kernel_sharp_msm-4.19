@@ -78,21 +78,26 @@
 /* Buttons: Sharp puts Volume Down on pm8998_gpios 6 (Volume Up is PMIC RESIN) */
 &soc {
 	gpio_keys {
-	/delete-property/ pinctrl-names;
-	/delete-property/ pinctrl-0;
-	/delete-node/ vol_up;
-	/delete-node/ cam_snapshot;
-	/delete-node/ cam_focus;
+		/delete-property/ pinctrl-names;
+		/delete-property/ pinctrl-0;
 
-	vol_down {
-		label = "volume_down";
-		gpios = <&pm8998_gpios 6 GPIO_ACTIVE_LOW>;
-		linux,input-type = <1>;
-		linux,code = <114>;
-		gpio-key,wakeup;
-		debounce-interval = <15>;
-		linux,can-disable;
-	};
+		vol_up {
+			label = "volume_down";
+			gpios = <&pm8998_gpios 6 GPIO_ACTIVE_LOW>;
+			linux,input-type = <1>;
+			linux,code = <114>;
+			gpio-key,wakeup;
+			debounce-interval = <15>;
+			linux,can-disable;
+		};
+
+		cam_snapshot {
+			status = "disabled";
+		};
+
+		cam_focus {
+			status = "disabled";
+		};
 	};
 };
 
@@ -113,7 +118,25 @@
 	status = "disabled";
 };
 
-/* Phase 1: disable default MTP DSI panel before Phase 2 shdisp bringup */
-&sde_dsi {
-	status = "disabled";
+/* Phase 2: Sharp Rosetta dual-MIPI 120Hz IGZO display */
+#include "shdisp/sharp-shdisp-pucci.dtsi"
+
+/* Vibrator: use qcom,qpnp-haptics (/sys/class/leds/vibrator) matching vendor vibrator@1.0 HAL */
+&pmi8998_haptics {
+	compatible = "qcom,qpnp-haptics";
+	qcom,pmic-misc = <&pmi8998_misc>;
+	qcom,misc-clk-trim-error-reg = <0xf3>;
+	/delete-property/ qcom,actuator-type;
+	qcom,actuator-type = <0>;
+	qcom,play-mode = "direct";
+	qcom,vmax-mv = <2400>;
+	qcom,ilim-ma = <800>;
+	qcom,sc-dbc-cycles = <8>;
+	qcom,wave-play-rate-us = <6667>;
+	qcom,en-brake;
+	qcom,lra-high-z = "opt1";
+	qcom,lra-auto-res-mode = "qwd";
+	qcom,lra-res-cal-period = <4>;
+	qcom,lra-auto-mode;
+	status = "okay";
 };

@@ -429,7 +429,8 @@ int drm_mode_getcrtc(struct drm_device *dev,
 	drm_modeset_lock(&crtc->mutex, NULL);
 	if (crtc->state) {
 		if (crtc->state->enable) {
-			drm_mode_convert_to_umode(&crtc_resp->mode, &crtc->state->mode);
+			drm_mode_convert_to_umode_pucci(&crtc_resp->mode,
+				&crtc->state->mode, drm_crtc_index(crtc) == 0);
 			crtc_resp->mode_valid = 1;
 		} else {
 			crtc_resp->mode_valid = 0;
@@ -439,7 +440,8 @@ int drm_mode_getcrtc(struct drm_device *dev,
 		crtc_resp->y = crtc->y;
 
 		if (crtc->enabled) {
-			drm_mode_convert_to_umode(&crtc_resp->mode, &crtc->mode);
+			drm_mode_convert_to_umode_pucci(&crtc_resp->mode,
+				&crtc->mode, drm_crtc_index(crtc) == 0);
 			crtc_resp->mode_valid = 1;
 
 		} else {
@@ -535,7 +537,8 @@ int drm_crtc_check_viewport(const struct drm_crtc *crtc,
 {
 	int hdisplay, vdisplay;
 
-	drm_mode_get_hv_timing(mode, &hdisplay, &vdisplay);
+	drm_mode_get_hv_timing_pucci(mode, &hdisplay, &vdisplay,
+				     drm_crtc_index(crtc) == 0);
 
 	if (crtc->state &&
 	    drm_rotation_90_or_270(crtc->primary->state->rotation))
@@ -648,7 +651,8 @@ retry:
 		}
 
 
-		ret = drm_mode_convert_umode(dev, mode, &crtc_req->mode);
+		ret = drm_mode_convert_umode_pucci(dev, mode, &crtc_req->mode,
+						   drm_crtc_index(crtc) == 0);
 		if (ret) {
 			DRM_DEBUG_KMS("Invalid mode (ret=%d, status=%s)\n",
 				      ret, drm_get_mode_status_name(mode->status));

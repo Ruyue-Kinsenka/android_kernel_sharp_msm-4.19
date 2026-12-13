@@ -201,6 +201,10 @@ struct dsi_panel {
 	struct dsi_backlight_config bl_config;
 	struct dsi_panel_reset_config reset_config;
 	struct dsi_pinctrl_info pinctrl;
+	struct clk *ext_clk;
+	bool ext_clk_enabled;
+	u32 ext_clk_post_on_sleep_ms;
+	u32 ext_clk_post_off_sleep_ms;
 	struct drm_panel_hdr_properties hdr_props;
 	struct drm_panel_esd_config esd_config;
 
@@ -295,6 +299,7 @@ int dsi_panel_set_lp2(struct dsi_panel *panel);
 
 int dsi_panel_set_nolp(struct dsi_panel *panel);
 
+int dsi_panel_set_ext_clk_state(struct dsi_panel *panel, bool enable);
 int dsi_panel_prepare(struct dsi_panel *panel);
 
 int dsi_panel_enable(struct dsi_panel *panel);

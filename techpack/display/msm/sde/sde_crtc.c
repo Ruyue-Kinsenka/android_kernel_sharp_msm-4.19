@@ -2555,6 +2555,8 @@ static void _sde_crtc_set_dim_layer_v1(struct drm_crtc *crtc,
 					SDE_STAGE_0;
 
 		dim_layer[i].rect.x = user_cfg->rect.x1;
+		if (drm_crtc_index(crtc) == 0)
+			dim_layer[i].rect.x += 180; /* Sharp Pucci C2 DRM_C2_X_OFFSET */
 		dim_layer[i].rect.y = user_cfg->rect.y1;
 		dim_layer[i].rect.w = user_cfg->rect.x2 - user_cfg->rect.x1;
 		dim_layer[i].rect.h = user_cfg->rect.y2 - user_cfg->rect.y1;
@@ -4155,6 +4157,15 @@ static void sde_crtc_enable(struct drm_crtc *crtc,
 				sde_crtc_frame_event_cb, crtc);
 	}
 
+	if (sde_crtc->vblank_requested && !sde_crtc->vblank_active) {
+		ret = _sde_crtc_vblank_enable_no_lock(sde_crtc, true);
+		if (ret)
+			SDE_ERROR("%s vblank enable failed: %d\n",
+					sde_crtc->name, ret);
+		else
+			sde_crtc->vblank_active = true;
+	}
+
 	sde_crtc->enabled = true;
 	sde_cp_crtc_enable(crtc);
 	/* update color processing on resume */
@@ -4972,7 +4983,18 @@ int sde_crtc_vblank(struct drm_crtc *crtc, bool en)
 	mutex_lock(&sde_crtc->vblank_modeset_ctrl_lock);
 	mutex_lock(&sde_crtc->crtc_lock);
 	SDE_EVT32(DRMID(&sde_crtc->base), en, sde_crtc->enabled);
-	ret = _sde_crtc_vblank_enable_no_lock(sde_crtc, en);
+	sde_crtc->vblank_requested = en;
+	ret = 0;
+	if (en) {
+		if (sde_crtc->enabled && !sde_crtc->vblank_active) {
+			ret = _sde_crtc_vblank_enable_no_lock(sde_crtc, true);
+			if (!ret)
+				sde_crtc->vblank_active = true;
+		}
+	} else if (sde_crtc->vblank_active) {
+		ret = _sde_crtc_vblank_enable_no_lock(sde_crtc, false);
+		sde_crtc->vblank_active = false;
+	}
 	if (ret)
 		SDE_ERROR("%s vblank enable failed: %d\n",
 				sde_crtc->name, ret);

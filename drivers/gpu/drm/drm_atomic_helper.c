@@ -793,7 +793,9 @@ int drm_atomic_helper_check_plane_state(struct drm_plane_state *plane_state,
 	}
 
 	if (crtc_state->enable)
-		drm_mode_get_hv_timing(&crtc_state->mode, &clip.x2, &clip.y2);
+		drm_mode_get_hv_timing_pucci(&crtc_state->mode,
+					     &clip.x2, &clip.y2,
+					     drm_crtc_index(crtc_state->crtc) == 0);
 
 	plane_state->visible = drm_rect_clip_scaled(src, dst, &clip);
 
@@ -3008,7 +3010,8 @@ int __drm_atomic_helper_set_config(struct drm_mode_set *set,
 	if (ret != 0)
 		return ret;
 
-	drm_mode_get_hv_timing(set->mode, &hdisplay, &vdisplay);
+	drm_mode_get_hv_timing_pucci(set->mode, &hdisplay, &vdisplay,
+				     drm_crtc_index(crtc) == 0);
 
 	drm_atomic_set_fb_for_plane(primary_state, set->fb);
 	primary_state->crtc_x = 0;

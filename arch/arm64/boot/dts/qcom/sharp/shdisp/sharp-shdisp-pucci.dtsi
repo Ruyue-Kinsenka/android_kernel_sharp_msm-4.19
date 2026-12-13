@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Sharp AQUOS R2 Compact (Pucci / QE72) Rosetta dual-MIPI 120Hz IGZO display
+ */
+
+#include "sharp-shdisp-dsi-panel-rosetta-dual-qe-1080p-cmd.dtsi"
+
+/* WLED backlight: 25mA full-scale, 3 active strings (0, 1, 2 -> bitmask 0x7) */
+&pmi8998_wled {
+	status = "ok";
+	qcom,fs-current-limit = <25000>;
+	qcom,string-cfg = <7>;
+};
+
+/* LAB/IBB +-5.8V LCD rails */
+&labibb {
+	status = "ok";
+	qcom,qpnp-labibb-mode = "lcd";
+};
+
+&ibb_regulator {
+	/delete-property/ qcom,qpnp-ibb-use-default-voltage;
+	qcom,qpnp-ibb-init-voltage = <5800000>;
+	qcom,qpnp-ibb-init-lcd-voltage = <5800000>;
+	qcom,qpnp-ibb-lab-pwrup-delay = <4000>;
+	qcom,qpnp-ibb-lab-pwrdn-delay = <1000>;
+};
+
+&lab_regulator {
+	/delete-property/ qcom,qpnp-lab-use-default-voltage;
+	qcom,qpnp-lab-init-voltage = <5800000>;
+	qcom,qpnp-lab-init-lcd-voltage = <5800000>;
+};
+
+/* Panel power sequence delays (vddio / lab / ibb) */
+&dsi_panel_pwr_supply {
+	qcom,panel-supply-entry@0 {
+		qcom,supply-post-on-sleep = <10>;
+		qcom,supply-post-off-sleep = <60>;
+	};
+
+	qcom,panel-supply-entry@1 {
+		qcom,supply-post-on-sleep = <9>;
+		qcom,supply-post-off-sleep = <5>;
+	};
+
+	qcom,panel-supply-entry@2 {
+		/delete-property/ qcom,supply-post-on-sleep;
+		qcom,supply-pre-off-sleep = <80>;
+		qcom,supply-post-off-sleep = <3>;
+	};
+};
+
+/* Primary DSI display -> Rosetta dual-MIPI QE 120Hz CMD panel + pm8998_div_clk1 (1-based!) */
+&sde_dsi {
+	status = "ok";
+
+	clocks = <&mdss_dsi0_pll BYTECLK_MUX_0_CLK>,
+		 <&mdss_dsi0_pll PCLK_MUX_0_CLK>,
+		 <&mdss_dsi1_pll BYTECLK_MUX_1_CLK>,
+		 <&mdss_dsi1_pll PCLK_MUX_1_CLK>,
+		 <&pm8998_clkdiv 1>;
+	clock-names = "mux_byte_clk0", "mux_pixel_clk0",
+		      "mux_byte_clk1", "mux_pixel_clk1",
+		      "consumer_s-div_clk-name";
+
+	pinctrl-names = "panel_active", "panel_suspend";
+	pinctrl-0 = <&sde_te_active>;
+	pinctrl-1 = <&sde_te_suspend>;
+
+	/delete-property/ oled-vdda-supply;
+	qcom,dsi-default-panel = <&dsi_shdisp_rosetta_dual_qe_cmd>;
+};
+
+/* Sharp 803SH has no fsa4480 DP AUX switch; drop sde_dp so msm_drm binds immediately */
+&sde_dp {
+	status = "disabled";
+};
+
+&mdss_mdp {
+	connectors = <&sde_rscc &sde_wb &sde_dsi>;
+};

@@ -1909,7 +1909,8 @@ int drm_mode_getconnector(struct drm_device *dev, void *data,
 		copied = 0;
 		mode_ptr = (struct drm_mode_modeinfo __user *)(unsigned long)out_resp->modes_ptr;
 		list_for_each_entry(mode, &export_list, export_head) {
-			drm_mode_convert_to_umode(&u_mode, mode);
+			drm_mode_convert_to_umode_pucci(&u_mode, mode,
+				connector->connector_type == DRM_MODE_CONNECTOR_DSI);
 			/*
 			 * Reset aspect ratio flags of user-mode, if modes with
 			 * aspect-ratio are not supported.

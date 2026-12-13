@@ -463,9 +463,16 @@ struct drm_display_mode *drm_mode_create(struct drm_device *dev);
 void drm_mode_destroy(struct drm_device *dev, struct drm_display_mode *mode);
 void drm_mode_convert_to_umode(struct drm_mode_modeinfo *out,
 			       const struct drm_display_mode *in);
+void drm_mode_convert_to_umode_pucci(struct drm_mode_modeinfo *out,
+				     const struct drm_display_mode *in,
+				     bool main_display);
 int drm_mode_convert_umode(struct drm_device *dev,
 			   struct drm_display_mode *out,
 			   const struct drm_mode_modeinfo *in);
+int drm_mode_convert_umode_pucci(struct drm_device *dev,
+				 struct drm_display_mode *out,
+				 const struct drm_mode_modeinfo *in,
+				 bool main_display);
 void drm_mode_probed_add(struct drm_connector *connector, struct drm_display_mode *mode);
 void drm_mode_debug_printmodeline(const struct drm_display_mode *mode);
 bool drm_mode_is_420_only(const struct drm_display_info *display,
@@ -502,6 +509,9 @@ int drm_mode_hsync(const struct drm_display_mode *mode);
 int drm_mode_vrefresh(const struct drm_display_mode *mode);
 void drm_mode_get_hv_timing(const struct drm_display_mode *mode,
 			    int *hdisplay, int *vdisplay);
+void drm_mode_get_hv_timing_pucci(const struct drm_display_mode *mode,
+				  int *hdisplay, int *vdisplay,
+				  bool main_display);
 
 void drm_mode_set_crtcinfo(struct drm_display_mode *p,
 			   int adjust_flags);

@@ -1627,12 +1627,21 @@ void sde_plane_secure_ctrl_xin_client(struct drm_plane *plane,
 static void sde_plane_rot_install_properties(struct drm_plane *plane,
 	struct sde_mdss_cfg *catalog)
 {
+	static const struct drm_prop_enum_list rot_props[] = {
+		{ __builtin_ffs(DRM_MODE_ROTATE_0) - 1,   "rotate-0" },
+		{ __builtin_ffs(DRM_MODE_ROTATE_90) - 1,  "rotate-90" },
+		{ __builtin_ffs(DRM_MODE_ROTATE_180) - 1, "rotate-180" },
+		{ __builtin_ffs(DRM_MODE_ROTATE_270) - 1, "rotate-270" },
+		{ __builtin_ffs(DRM_MODE_REFLECT_X) - 1,  "reflect-x" },
+		{ __builtin_ffs(DRM_MODE_REFLECT_Y) - 1,  "reflect-y" },
+	};
 	struct sde_plane *psde = to_sde_plane(plane);
+	struct msm_drm_private *priv;
+	struct drm_property *prop;
 	unsigned long supported_rotations = DRM_MODE_ROTATE_0 |
 			DRM_MODE_REFLECT_X | DRM_MODE_REFLECT_Y;
-	int ret = 0;
 
-	if (!plane || !psde) {
+	if (!plane || !psde || !plane->dev || !plane->dev->dev_private) {
 		SDE_ERROR("invalid plane\n");
 		return;
 	} else if (!catalog) {
@@ -1644,12 +1653,28 @@ static void sde_plane_rot_install_properties(struct drm_plane *plane,
 		supported_rotations |= DRM_MODE_ROTATE_0 | DRM_MODE_ROTATE_90 |
 			DRM_MODE_ROTATE_180 | DRM_MODE_ROTATE_270;
 
-	ret = drm_plane_create_rotation_property(plane,
-			DRM_MODE_ROTATE_0, supported_rotations);
-	if (ret) {
-		DRM_ERROR("create rotation property failed: %d\n", ret);
-		return;
+	/*
+	 * Share a single DRM "rotation" property ID across all planes so
+	 * legacy 4.9 SDM/libsdedrm (which caches one prop_id per property name)
+	 * can update rotation on every plane without -ENOENT.
+	 */
+	priv = plane->dev->dev_private;
+	prop = priv->shared_rotation_prop;
+	if (!prop) {
+		prop = drm_property_create_bitmask(plane->dev, 0, "rotation",
+				rot_props, ARRAY_SIZE(rot_props),
+				supported_rotations);
+		if (!prop) {
+			DRM_ERROR("create shared rotation property failed\n");
+			return;
+		}
+		priv->shared_rotation_prop = prop;
 	}
+
+	drm_object_attach_property(&plane->base, prop, DRM_MODE_ROTATE_0);
+	if (plane->state)
+		plane->state->rotation = DRM_MODE_ROTATE_0;
+	plane->rotation_property = prop;
 }
 
 void sde_plane_clear_multirect(const struct drm_plane_state *drm_state)
@@ -3013,6 +3038,8 @@ static void _sde_plane_update_roi_config(struct drm_plane *plane,
 	sde_crtc_get_crtc_roi(crtc->state, &crtc_roi);
 	dst.x -= crtc_roi->x;
 	dst.y -= crtc_roi->y;
+	if (drm_crtc_index(crtc) == 0)
+		dst.x += 180; /* Sharp Pucci C2 DRM_C2_X_OFFSET */
 
 	/* check for UIDLE */
 	if (psde->pipe_hw->ops.setup_uidle)
