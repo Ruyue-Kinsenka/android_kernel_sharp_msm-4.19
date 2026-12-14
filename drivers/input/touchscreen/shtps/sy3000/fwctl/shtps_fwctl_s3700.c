@@ -2660,6 +2660,17 @@ static int shtps_fwctl_s3700_get_lpwg_def_settings(struct shtps_fwctl_info *fc_p
 				fc_p->map_p->fn12_ctrl22_disable_settings, sizeof(fc_p->map_p->fn12_ctrl22_enable_settings));
 	fc_p->map_p->fn12_ctrl22_enable_settings[0] = SHTPS_LPWG_PALM_FILTER_MODE_VALUE;
 
+	pr_info("shtps: LPWG init ctrl18_sub=%u clip=(%d,%d) tap_t=0x%02x tap_d=0x%02x doze=(0x%02x,0x%02x,0x%02x) palm=0x%02x\n",
+		fc_p->map_p->fn12.ctrl.num[18].sub_size,
+		SHTPS_LPWG_CLIP_AREA_X_THRESHOLD_DOUBLE_TAP,
+		SHTPS_LPWG_CLIP_AREA_Y_THRESHOLD_DOUBLE_TAP,
+		SHTPS_LPWG_MAXIMUM_TAP_TIME,
+		SHTPS_LPWG_MAXIMUM_TAP_DISTANCE,
+		SHTPS_LPWG_DOZE_INTERVAL,
+		SHTPS_LPWG_DOZE_WAKEUP_THRESHOLD,
+		SHTPS_LPWG_DOZE_HOLDOFF_DOUBLE_TAP,
+		SHTPS_LPWG_PALM_AREA_VALUE);
+
 	return 0;	// no error check
 }
 

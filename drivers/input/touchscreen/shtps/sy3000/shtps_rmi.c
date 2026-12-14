@@ -3212,6 +3212,13 @@ static void shtps_notify_double_tap_event(struct shtps_rmi_spi *ts)
 {
 	SHTPS_LOG_FUNC_CALL();
 
+#if defined(SHTPS_LPWG_NOTIFY_WAKE_LOCK_ENABLE)
+	shtps_lpwg_notify_wake_lock(ts, 1);
+	cancel_delayed_work(&ts->lpwg.notify_wake_lock_delayed_work);
+	schedule_delayed_work(&ts->lpwg.notify_wake_lock_delayed_work,
+						msecs_to_jiffies(SHTPS_LPWG_NOTIFY_WAKE_LOCK_TIMEOUT_MS));
+#endif /* SHTPS_LPWG_NOTIFY_WAKE_LOCK_ENABLE */
+
 #if defined(SHTPS_SUPPORT_GESTURE_NOTIFY)
 	sysfs_notify(ts->lpwg.shtpsif_kobj, NULL, ts->lpwg.double_tap_notify_attr_name);
 	if (ts->input_key) {
@@ -3229,13 +3236,6 @@ static void shtps_notify_double_tap_event(struct shtps_rmi_spi *ts)
 	input_report_key(ts->input_key, KEY_DOUBLETAP, 0);
 	input_sync(ts->input_key);
 #endif /* SHTPS_SUPPORT_GESTURE_NOTIFY */
-
-#if defined(SHTPS_LPWG_NOTIFY_WAKE_LOCK_ENABLE)
-	shtps_lpwg_notify_wake_lock(ts, 1);
-	cancel_delayed_work(&ts->lpwg.notify_wake_lock_delayed_work);
-	schedule_delayed_work(&ts->lpwg.notify_wake_lock_delayed_work,
-						msecs_to_jiffies(SHTPS_LPWG_NOTIFY_WAKE_LOCK_TIMEOUT_MS));
-#endif /* SHTPS_LPWG_NOTIFY_WAKE_LOCK_ENABLE */
 }
 #endif /* SHTPS_LPWG_MODE_ENABLE */
 
