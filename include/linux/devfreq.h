@@ -168,6 +168,7 @@ struct devfreq {
 	unsigned long scaling_max_freq;
 	bool is_boost_device;
 	bool max_boost;
+	const char *alias_name;
 	bool stop_polling;
 
 	/* information for device frequency transition */

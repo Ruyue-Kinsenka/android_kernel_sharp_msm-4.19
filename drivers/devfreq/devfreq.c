@@ -573,10 +573,50 @@ out:
  *
  * Remove devfreq from the list and release its resources.
  */
+/* Transparent 4.9 -> 4.19 SDM845 devfreq sysfs alias compatibility */
+static const struct {
+	const char *dev_name;
+	const char *alias;
+} sdm845_devfreq_aliases[] = {
+	{ "soc:qcom,cpu-cpu-llcc-bw", "soc:qcom,cpubw" },
+	{ "soc:qcom,cpu-llcc-ddr-bw", "soc:qcom,llccbw" },
+	{ "17d41000.qcom,devfreq-l3:qcom,cpu0-cpu-l3-lat", "soc:qcom,l3-cpu0" },
+	{ "17d41000.qcom,devfreq-l3:qcom,cpu4-cpu-l3-lat", "soc:qcom,l3-cpu4" },
+	{ "17d41000.qcom,devfreq-l3:qcom,cdsp-cdsp-l3-lat", "soc:qcom,l3-cdsp" },
+	{ "soc:qcom,cpu0-cpu-llcc-lat", "soc:qcom,memlat-cpu0" },
+	{ "soc:qcom,cpu4-cpu-llcc-lat", "soc:qcom,memlat-cpu4" },
+};
+
+static void devfreq_register_alias(struct devfreq *devfreq)
+{
+	const char *name = dev_name(&devfreq->dev);
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(sdm845_devfreq_aliases); i++) {
+		if (!strcmp(name, sdm845_devfreq_aliases[i].dev_name)) {
+			if (!class_create_alias_link(devfreq_class,
+					&devfreq->dev,
+					sdm845_devfreq_aliases[i].alias))
+				devfreq->alias_name =
+					sdm845_devfreq_aliases[i].alias;
+			break;
+		}
+	}
+}
+
+static void devfreq_unregister_alias(struct devfreq *devfreq)
+{
+	if (devfreq->alias_name) {
+		class_remove_alias_link(devfreq_class, devfreq->alias_name);
+		devfreq->alias_name = NULL;
+	}
+}
+
 static void devfreq_dev_release(struct device *dev)
 {
 	struct devfreq *devfreq = to_devfreq(dev);
 
+	devfreq_unregister_alias(devfreq);
 	mutex_lock(&devfreq_list_lock);
 	list_del(&devfreq->node);
 	mutex_unlock(&devfreq_list_lock);
@@ -675,6 +715,7 @@ struct devfreq *devfreq_add_device(struct device *dev,
 		put_device(&devfreq->dev);
 		goto err_out;
 	}
+	devfreq_register_alias(devfreq);
 
 	devfreq->trans_table =
 		devm_kzalloc(&devfreq->dev,

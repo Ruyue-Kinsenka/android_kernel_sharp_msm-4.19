@@ -488,6 +488,9 @@ int class_compat_create_link(struct class_compat *cls, struct device *dev,
 			     struct device *device_link);
 void class_compat_remove_link(struct class_compat *cls, struct device *dev,
 			      struct device *device_link);
+int class_create_alias_link(struct class *cls, struct device *dev,
+			    const char *alias);
+void class_remove_alias_link(struct class *cls, const char *alias);
 
 extern void class_dev_iter_init(struct class_dev_iter *iter,
 				struct class *class,

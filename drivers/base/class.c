@@ -568,6 +568,23 @@ void class_compat_remove_link(struct class_compat *cls, struct device *dev,
 }
 EXPORT_SYMBOL_GPL(class_compat_remove_link);
 
+int class_create_alias_link(struct class *cls, struct device *dev,
+			    const char *alias)
+{
+	if (!cls || !cls->p || !dev || !alias)
+		return -EINVAL;
+	return sysfs_create_link(&cls->p->subsys.kobj, &dev->kobj, alias);
+}
+EXPORT_SYMBOL_GPL(class_create_alias_link);
+
+void class_remove_alias_link(struct class *cls, const char *alias)
+{
+	if (!cls || !cls->p || !alias)
+		return;
+	sysfs_remove_link(&cls->p->subsys.kobj, alias);
+}
+EXPORT_SYMBOL_GPL(class_remove_alias_link);
+
 int __init classes_init(void)
 {
 	class_kset = kset_create_and_add("class", NULL, NULL);
