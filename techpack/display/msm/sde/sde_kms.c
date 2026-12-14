@@ -23,6 +23,7 @@
 #include <drm/drm_fixed.h>
 #include <drm/drm_panel.h>
 #include <linux/debugfs.h>
+#include <linux/msm_drm_notify.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
 #include <linux/dma-buf.h>
@@ -957,6 +958,23 @@ static void _sde_kms_drm_check_dpms(struct drm_atomic_state *old_state,
 			if (connector->panel)
 				drm_panel_notifier_call_chain(connector->panel,
 							event, &notifier_data);
+
+			if (old_mode != new_mode &&
+			    (new_mode == DRM_PANEL_BLANK_UNBLANK ||
+			     new_mode == DRM_PANEL_BLANK_POWERDOWN)) {
+				struct msm_drm_notifier msm_nd;
+				int msm_blank = (new_mode == DRM_PANEL_BLANK_UNBLANK) ?
+						MSM_DRM_BLANK_UNBLANK :
+						MSM_DRM_BLANK_POWERDOWN;
+				unsigned long msm_ev =
+					(event == DRM_PANEL_EARLY_EVENT_BLANK) ?
+					MSM_DRM_EARLY_EVENT_BLANK :
+					MSM_DRM_EVENT_BLANK;
+
+				msm_nd.id = MSM_DRM_PRIMARY_DISPLAY;
+				msm_nd.data = &msm_blank;
+				msm_drm_notifier_call_chain(msm_ev, &msm_nd);
+			}
 		}
 	}
 }
