@@ -7,7 +7,9 @@
 #include <dt-bindings/gpio/gpio.h>
 #include "sdm845-pmic-overlay.dtsi"
 #include "sdm845-pinctrl-overlay.dtsi"
+#ifndef SHARP_CAMERA_OVERLAY
 #include "sdm845-camera-sensor-mtp.dtsi"
+#endif
 
 &qupv3_se10_i2c {
 #include "smb1355.dtsi"

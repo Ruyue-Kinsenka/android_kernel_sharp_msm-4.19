@@ -9,6 +9,7 @@
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 
 #include "sdm845-sde-display.dtsi"
+#define SHARP_CAMERA_OVERLAY
 #include "sdm845-mtp.dtsi"
 #include "sdm845-audio-overlay.dtsi"
 

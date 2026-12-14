@@ -234,3 +234,6 @@
 		pinctrl-1 = <&nfc_pon_active>;
 	};
 };
+
+/* Phase 4C: Camera (IMX318 rear + OV8856 front + BU63164GWL OIS + flash) */
+#include "camera/sharp-pucci-camera-sensor.dtsi"
