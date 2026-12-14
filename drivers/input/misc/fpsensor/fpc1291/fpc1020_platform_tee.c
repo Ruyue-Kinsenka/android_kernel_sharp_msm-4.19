@@ -27,7 +27,10 @@
 #include <linux/atomic.h>
 #include <linux/delay.h>
 #include <linux/gpio.h>
+#include <linux/input.h>
 #include <linux/interrupt.h>
+#include <linux/jiffies.h>
+#include <linux/msm_drm_notify.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
@@ -170,6 +173,13 @@ struct fpc1020_data {
 	struct mutex lock; /* To set/get exported values in sysfs */
 	bool prepared;
 	atomic_t wakeup_enabled; /* Used both in ISR and non-ISR */
+	struct input_dev *wake_input;
+	struct notifier_block drm_notif;
+	atomic_t screen_off;
+	atomic_t touch_wake_enable;
+	unsigned long screen_off_jiffies;
+	unsigned long last_reset_jiffies;
+	unsigned long last_wake_jiffies;
 #ifdef CONFIG_SENSORS_FPRINT_SHARP_CUSTOMIZE
 	int irqcounter_enable;
 #endif
@@ -395,6 +405,7 @@ static int hw_reset(struct fpc1020_data *fpc1020)
 		goto exit;
 	usleep_range(RESET_HIGH_SLEEP2_MIN_US, RESET_HIGH_SLEEP2_MAX_US);
 
+	fpc1020->last_reset_jiffies = jiffies;
 	irq_gpio = gpio_get_value(fpc1020->irq_gpio);
 	dev_info(dev, "IRQ after reset %d\n", irq_gpio);
 
@@ -448,6 +459,7 @@ static int device_prepare(struct fpc1020_data *fpc1020, bool enable)
 	mutex_lock(&fpc1020->lock);
 	if (enable && !fpc1020->prepared) {
 		fpc1020->prepared = true;
+		fpc1020->last_reset_jiffies = jiffies;
 		select_pin_ctl(fpc1020, "fpc1020_reset_reset");
 
 		rc = vreg_setup(fpc1020, "vcc_spi", true);
@@ -675,7 +687,58 @@ static DEVICE_ATTR(is_power_enabled, S_IRUSR, sh_is_power_enabled, NULL);
 
 #endif /* CONFIG_SENSORS_FPRINT_SHARP_CUSTOMIZE */
 
+static ssize_t touch_wake_enable_get(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	struct fpc1020_data *fpc1020 = dev_get_drvdata(dev);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n",
+		atomic_read(&fpc1020->touch_wake_enable));
+}
+
+static ssize_t touch_wake_enable_set(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct fpc1020_data *fpc1020 = dev_get_drvdata(dev);
+	unsigned long val;
+
+	if (kstrtoul(buf, 10, &val))
+		return -EINVAL;
+
+	atomic_set(&fpc1020->touch_wake_enable, val ? 1 : 0);
+	dev_info(dev, "fpc1020: touch_wake_enable=%d\n", val ? 1 : 0);
+	return count;
+}
+static DEVICE_ATTR(touch_wake_enable, 0664,
+	touch_wake_enable_get, touch_wake_enable_set);
+
+static int fpc1020_drm_notifier_callback(struct notifier_block *nb,
+	unsigned long event, void *data)
+{
+	struct fpc1020_data *fpc1020 =
+		container_of(nb, struct fpc1020_data, drm_notif);
+	struct msm_drm_notifier *evdata = data;
+	int *blank;
+
+	if (!evdata || !evdata->data || evdata->id != MSM_DRM_PRIMARY_DISPLAY)
+		return 0;
+
+	if (event != MSM_DRM_EVENT_BLANK)
+		return 0;
+
+	blank = evdata->data;
+	if (*blank == MSM_DRM_BLANK_POWERDOWN) {
+		fpc1020->screen_off_jiffies = jiffies;
+		atomic_set(&fpc1020->screen_off, 1);
+	} else if (*blank == MSM_DRM_BLANK_UNBLANK) {
+		atomic_set(&fpc1020->screen_off, 0);
+	}
+
+	return 0;
+}
+
 static struct attribute *attributes[] = {
+	&dev_attr_touch_wake_enable.attr,
 	&dev_attr_pinctl_set.attr,
 	&dev_attr_device_prepare.attr,
 	&dev_attr_regulator_enable.attr,
@@ -718,6 +781,24 @@ static irqreturn_t fpc1020_irq_handler(int irq, void *handle)
 #endif
 
 	sysfs_notify(&fpc1020->dev->kobj, NULL, dev_attr_irq.attr.name);
+
+	if (fpc1020->wake_input &&
+	    atomic_read(&fpc1020->touch_wake_enable) &&
+	    atomic_read(&fpc1020->screen_off)) {
+		unsigned long now = jiffies;
+		if (time_after(now, fpc1020->screen_off_jiffies + msecs_to_jiffies(400)) &&
+		    time_after(now, fpc1020->last_reset_jiffies + msecs_to_jiffies(300)) &&
+		    time_after(now, fpc1020->last_wake_jiffies + msecs_to_jiffies(500))) {
+			fpc1020->last_wake_jiffies = now;
+			wake_lock_timeout(&fpc1020->ttw_wl,
+					msecs_to_jiffies(FPC_TTW_HOLD_TIME));
+			input_report_key(fpc1020->wake_input, KEY_WAKEUP, 1);
+			input_sync(fpc1020->wake_input);
+			input_report_key(fpc1020->wake_input, KEY_WAKEUP, 0);
+			input_sync(fpc1020->wake_input);
+			dev_info(fpc1020->dev, "fpc1020: screen-off touch wake (KEY_WAKEUP)\n");
+		}
+	}
 
 	return IRQ_HANDLED;
 }
@@ -851,6 +932,7 @@ static int fpc1020_probe(struct platform_device *pdev)
 
 	wake_lock_init(&fpc1020->ttw_wl, WAKE_LOCK_SUSPEND, "fpc_ttw_wl");
 
+	atomic_set(&fpc1020->touch_wake_enable, 1);
 	rc = sysfs_create_group(&dev->kobj, &attribute_group);
 	if (rc) {
 		dev_err(dev, "could not create sysfs\n");
@@ -866,6 +948,27 @@ static int fpc1020_probe(struct platform_device *pdev)
 	rc = hw_reset(fpc1020);
 #endif
 
+	atomic_set(&fpc1020->screen_off, 0);
+	fpc1020->screen_off_jiffies = jiffies;
+	fpc1020->last_reset_jiffies = jiffies;
+	fpc1020->last_wake_jiffies = jiffies - msecs_to_jiffies(1000);
+
+	fpc1020->wake_input = input_allocate_device();
+	if (fpc1020->wake_input) {
+		fpc1020->wake_input->name = "fpc1020_wake";
+		fpc1020->wake_input->dev.parent = dev;
+		set_bit(EV_KEY, fpc1020->wake_input->evbit);
+		set_bit(KEY_WAKEUP, fpc1020->wake_input->keybit);
+		if (input_register_device(fpc1020->wake_input)) {
+			dev_err(dev, "fpc1020: failed to register wake input device\n");
+			input_free_device(fpc1020->wake_input);
+			fpc1020->wake_input = NULL;
+		}
+	}
+
+	fpc1020->drm_notif.notifier_call = fpc1020_drm_notifier_callback;
+	msm_drm_register_client(&fpc1020->drm_notif);
+
 	dev_info(dev, "%s: ok\n", __func__);
 
 exit:
@@ -877,6 +980,9 @@ static int fpc1020_remove(struct platform_device *pdev)
 {
 	struct fpc1020_data *fpc1020 = platform_get_drvdata(pdev);
 
+	msm_drm_unregister_client(&fpc1020->drm_notif);
+	if (fpc1020->wake_input)
+		input_unregister_device(fpc1020->wake_input);
 	sysfs_remove_group(&pdev->dev.kobj, &attribute_group);
 	mutex_destroy(&fpc1020->lock);
 	wake_lock_destroy(&fpc1020->ttw_wl);
