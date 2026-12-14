@@ -13,6 +13,7 @@
 #define MSM_VIDC_EXTRADATA_FRAME_QP_ADV 0x1
 
 
+#ifndef __MSM_MEDIA_INFO_H__
 static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 {
 	(void)height;
@@ -23,15 +24,20 @@ static inline unsigned int VENUS_EXTRADATA_SIZE(int width, int height)
 	 */
 	return 16 * 1024;
 }
+#endif
 
+#ifndef V4L2_CID_MPEG_VIDC_VIDEO_IDR_PERIOD
 #define V4L2_CID_MPEG_VIDC_VIDEO_IDR_PERIOD   (V4L2_CID_MPEG_MSM_VIDC_BASE+5)
+#endif
 
+#ifndef V4L2_CID_MPEG_VIDC_VIDEO_STREAM_OUTPUT_MODE
 #define V4L2_CID_MPEG_VIDC_VIDEO_STREAM_OUTPUT_MODE \
 		(V4L2_CID_MPEG_MSM_VIDC_BASE + 22)
 enum v4l2_mpeg_vidc_video_decoder_multi_stream {
 	V4L2_CID_MPEG_VIDC_VIDEO_STREAM_OUTPUT_PRIMARY = 0,
 	V4L2_CID_MPEG_VIDC_VIDEO_STREAM_OUTPUT_SECONDARY = 1,
 };
+#endif
 
 struct msm_vidc_extradata_header {
 	unsigned int size;

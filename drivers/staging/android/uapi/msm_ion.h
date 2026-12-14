@@ -100,6 +100,7 @@ enum ion_heap_ids {
 
 #define ION_IOC_MSM_MAGIC 'M'
 
+#ifdef __KERNEL__
 struct ion_prefetch_regions {
 	__u64 sizes;
 	__u32 vmid;
@@ -112,6 +113,21 @@ struct ion_prefetch_data {
 	__u32 heap_id;
 	__u32 nr_regions;
 };
+#else
+#include <stddef.h>
+struct ion_prefetch_regions {
+	unsigned int vmid;
+	size_t *sizes;
+	unsigned int nr_sizes;
+};
+
+struct ion_prefetch_data {
+	int heap_id;
+	unsigned long len;
+	struct ion_prefetch_regions *regions;
+	unsigned int nr_regions;
+};
+#endif
 
 #define ION_IOC_PREFETCH		_IOWR(ION_IOC_MSM_MAGIC, 3, \
 						struct ion_prefetch_data)
