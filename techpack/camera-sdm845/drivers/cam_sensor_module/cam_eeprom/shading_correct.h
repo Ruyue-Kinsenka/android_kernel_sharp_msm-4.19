@@ -3,20 +3,20 @@
 
 #include "cam_eeprom_dev.h"
 
-// #define _DEBUG
+/* #define _DEBUG */
 
 #define OFFSET_MODE_AVERAGE 1
 #define OFFSET_MODE_MINIMUM 2
 
 #define CHECK_SPEC  100
-#define OFFSET_COEF 10000 // 1.0f * 10000
+#define OFFSET_COEF 10000 /* 1.0f * 10000 */
 #define OFFSET_MODE OFFSET_MODE_AVERAGE
-#define OFFSET_SPEC 100  //0.01f * 10000
+#define OFFSET_SPEC 100  /* 0.01f * 10000 */
 #define EN_CHECK_SETTING   1
 #define EN_CORRECT_SETTING 1
 #define EN_REPEAT_SETTING  0
 
-//
+
 #define H_MAX        17
 #define V_MAX        13
 #define COLOR_MAX     4
@@ -37,4 +37,4 @@ int shading_correction(unsigned short int *lsc_dst, unsigned short int *lsc_src,
 
 void cam_eeprom_shading_correction_imx318(uint8_t *otp_buf, uint32_t exlsc_offset);
 
-#endif // __SHADING_CORRECT__
+#endif /* __SHADING_CORRECT__ */
