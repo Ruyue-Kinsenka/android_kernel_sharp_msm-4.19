@@ -237,3 +237,19 @@
 
 /* Phase 4C: Camera (IMX318 rear + OV8856 front + BU63164GWL OIS + flash) */
 #include "camera/sharp-pucci-camera-sensor.dtsi"
+
+/* Perf: use compute governor on DDR latency floor and wire 120Hz msm-notifier for WALT 8ms window */
+&cpu0_cpu_ddr_latfloor {
+	governor = "compute";
+};
+
+&cpu4_cpu_ddr_latfloor {
+	governor = "compute";
+};
+
+&soc {
+	qcom_msm_notifier: qcom,msm-notifier {
+		compatible = "qcom,msm-notifier";
+		panel = <&dsi_shdisp_rosetta_dual_qe_cmd>;
+	};
+};
